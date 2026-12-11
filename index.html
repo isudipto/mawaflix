@@ -54,7 +54,18 @@
     <section class="content-section" id="movies">
       <div class="section-heading">
         <div><p class="section-overline">THE COLLECTION</p><h2>Explore movies</h2></div>
-        <span class="result-count" id="resultCount"></span>
+        <div class="heading-tools">
+          <label class="sort-wrap" for="sortSelect">Sort
+            <select id="sortSelect">
+              <option value="featured">Featured first</option>
+              <option value="year-desc">Newest year</option>
+              <option value="year-asc">Oldest year</option>
+              <option value="rating">Top rated</option>
+              <option value="title">Title A–Z</option>
+            </select>
+          </label>
+          <span class="result-count" id="resultCount"></span>
+        </div>
       </div>
       <div class="genre-bar" id="genreBar" aria-label="Filter by genre"></div>
       <div class="movie-grid" id="movieGrid"></div>

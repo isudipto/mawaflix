@@ -1,7 +1,7 @@
 (() => {
   const movies = window.MOVIES || [];
   const $ = (id) => document.getElementById(id);
-  const state = { genre: "All", query: "", selected: null };
+  const state = { genre: "All", query: "", selected: null, sort: "featured" };
   const progressKey = "mawaflix-progress-v1";
 
   const getProgress = () => {
@@ -44,8 +44,17 @@
   function renderMovies() {
     const filtered = movies.filter(m =>
       (state.genre === "All" || m.genre === state.genre) &&
-      `${m.title} ${m.genre} ${m.year}`.toLowerCase().includes(state.query.toLowerCase())
+      `${m.title} ${m.genre} ${m.year} ${m.description || ""}`.toLowerCase().includes(state.query.toLowerCase())
     );
+    const num = (v) => Number(String(v ?? "").replace(/[^0-9.]/g, "")) || 0;
+    const sorters = {
+      featured: (a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0),
+      "year-desc": (a, b) => num(b.year) - num(a.year),
+      "year-asc": (a, b) => num(a.year) - num(b.year),
+      rating: (a, b) => num(b.rating) - num(a.rating),
+      title: (a, b) => String(a.title).localeCompare(String(b.title))
+    };
+    filtered.sort(sorters[state.sort] || sorters.featured);
     $("movieGrid").innerHTML = filtered.map(cardMarkup).join("");
     $("resultCount").textContent = `${filtered.length} ${filtered.length === 1 ? "movie" : "movies"}`;
     $("emptyState").hidden = filtered.length !== 0;
@@ -142,6 +151,7 @@
   });
 
   $("searchInput").addEventListener("input", e => { state.query = e.target.value.trim(); renderMovies(); });
+  $("sortSelect").addEventListener("change", e => { state.sort = e.target.value; renderMovies(); });
   $("heroPlay").addEventListener("click", () => openPlayer(movies.find(m => m.featured) || movies[0]));
   $("heroDetails").addEventListener("click", () => openDetails((movies.find(m => m.featured) || movies[0])?.id));
   $("detailPlay").addEventListener("click", () => openPlayer(state.selected));

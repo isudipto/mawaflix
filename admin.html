@@ -43,6 +43,9 @@
   #log{margin-top:12px;font-size:13px;line-height:1.5;min-height:20px;white-space:pre-wrap}
   .ok{color:#5ddb8f}.err{color:#ff8a90}
   #listStatus{font-size:13px;line-height:1.5;margin:0 0 14px;min-height:20px;white-space:pre-wrap;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)}
+  #versions{margin:0 0 14px;padding:4px 12px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)}
+  #versions h3{margin:12px 0 4px;font-size:13px;color:var(--muted);font-weight:600}
+  .ver{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
   .warn{background:#2a1416;border:1px solid #6b2a2e;border-radius:9px;padding:12px;font-size:12px;color:#ffc3c6;line-height:1.55;margin-top:12px}
   code{background:#00000055;padding:1px 4px;border-radius:4px;font-size:12px}
 </style>
@@ -69,6 +72,8 @@
       <input id="branch" placeholder="main">
       <label for="token">Access token</label>
       <input id="token" type="password" autocomplete="off" placeholder="github_pat_… or ghp_…">
+      <div class="check"><input id="remember" type="checkbox"> <label for="remember" style="margin:0">Keep the token after I close the browser</label></div>
+      <p class="tiny" style="margin:6px 0 0">Off means safer: the token goes away when this browser tab closes, so you type it again next time. On a shared computer, leave this off.</p>
       <div class="actions">
         <button class="primary" type="button" id="connectBtn">Connect</button>
         <button type="button" id="forgetBtn">Forget token</button>
@@ -127,8 +132,10 @@
     <p class="hint">Green means a Drive link is set. Each save makes one commit on GitHub.</p>
     <div class="actions" style="margin:0 0 16px">
       <button id="refreshBtn">Reload from GitHub</button>
-      <a href="index.html" class="badge" style="text-decoration:none;padding:10px 14px">Open site</a>
+      <button id="versionsBtn">Earlier versions</button>
+      <a href="index.html" class="badge" style="text-decoration:none;padding:10px 14px" target="_blank" rel="noopener">Open site</a>
     </div>
+    <div id="versions" hidden></div>
     <div id="listStatus" role="status" aria-live="polite">Connect to GitHub to load movies.</div>
     <table>
       <thead><tr><th>Movie</th><th>Genre</th><th>Drive</th><th></th></tr></thead>
@@ -149,6 +156,8 @@
   let movies = [];
   let editingId = null;
   let pendingDelete = null;
+  let pendingRestore = null;
+  let lastCommits = [];
 
   const setStatus = (text, kind = "ok") => {
     const el = $("listStatus");
@@ -163,12 +172,30 @@
     setStatus(text, kind);
   };
 
-  const saveSettings = () => localStorage.setItem(STORE_KEY, JSON.stringify(settings));
+  const saveSettings = () => {
+    const data = JSON.stringify(settings);
+    sessionStorage.setItem(STORE_KEY, data);
+    if ($("remember").checked) localStorage.setItem(STORE_KEY, data);
+    else localStorage.removeItem(STORE_KEY);
+  };
   const hasToken = () => Boolean(settings.token && settings.owner && settings.repo);
+
+  function forgetToken() {
+    settings.token = "";
+    $("token").value = "";
+    sessionStorage.removeItem(STORE_KEY);
+    localStorage.removeItem(STORE_KEY);
+    sha = null;
+    movies = [];
+    renderRows();
+    renderRepo();
+  }
 
   function loadSettings() {
     let stored = {};
-    try { stored = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch { stored = {}; }
+    try {
+      stored = JSON.parse(sessionStorage.getItem(STORE_KEY) || localStorage.getItem(STORE_KEY) || "{}");
+    } catch { stored = {}; }
     const host = location.hostname;
     const pathRepo = location.pathname.split("/").filter(Boolean)[0] || "mawaflix";
     const guessOwner = host.endsWith(".github.io") ? host.split(".")[0] : "";
@@ -182,6 +209,7 @@
     $("repo").value = settings.repo;
     $("branch").value = settings.branch;
     $("token").value = settings.token;
+    $("remember").checked = Boolean(localStorage.getItem(STORE_KEY));
     renderRepo();
   }
 
@@ -219,7 +247,10 @@
     if (!res.ok) {
       const raw = String(data.message || "").trim();
       const detail = raw ? `\nGitHub said ${res.status}: ${raw}` : `\nGitHub said ${res.status}.`;
-      if (res.status === 401) throw new Error("Token is not valid. Connect again with a new token." + detail);
+      if (res.status === 401) {
+        forgetToken();
+        throw new Error("GitHub rejected the token. It may be expired or deleted. The token was removed from this browser. Make a new token and connect again." + detail);
+      }
       if (/sha/i.test(raw)) throw new Error("The saved file is out of date. Click Reload from GitHub, then try again." + detail);
       if (res.status === 403 || res.status === 422) throw new Error(
         "GitHub refused the write. The token has no write permission.\n" +
@@ -352,13 +383,8 @@
   });
 
   $("forgetBtn").addEventListener("click", () => {
-    settings.token = "";
-    $("token").value = "";
-    localStorage.removeItem(STORE_KEY);
-    sha = null;
-    movies = [];
-    renderRows();
-    renderRepo();
+    forgetToken();
+    $("versions").hidden = true;
     log("Token removed from this browser.");
   });
 
@@ -458,6 +484,61 @@
   });
 
   $("resetBtn").addEventListener("click", () => { $("movieForm").reset(); fillForm(null); });
+
+  /* Undo: list the last saves of movies.js and put one of them back. */
+  function renderVersions(commits) {
+    const box = $("versions");
+    box.hidden = false;
+    box.innerHTML = "<h3>Earlier versions of movies.js</h3>" + commits.map((c) => {
+      const when = new Date(c.commit.author.date).toLocaleString();
+      const msg = escapeHTML(String(c.commit.message || "").split("\n")[0]);
+      const short = c.sha.slice(0, 7);
+      const action = pendingRestore === c.sha
+        ? `<span><button class="link-btn" type="button" data-restore-ok="${c.sha}" style="color:#5ddb8f">Yes, put it back</button>
+           <button class="link-btn edit" type="button" data-restore-cancel="1">Cancel</button></span>`
+        : `<button class="link-btn edit" type="button" data-restore="${c.sha}">Restore</button>`;
+      return `<div class="ver"><div><div class="tiny">${when}</div><div class="tiny">${msg} · ${short}</div></div>${action}</div>`;
+    }).join("");
+  }
+
+  async function restoreVersion(commitSha) {
+    setStatus("Putting an earlier version back…", "ok");
+    try {
+      const data = await gh(`repos/${settings.owner}/${settings.repo}/contents/${FILE}?ref=${commitSha}&cb=${Date.now()}`);
+      movies = T.parseMovies(base64ToText(data.content));
+      const saved = await commitCatalog(`Restore movies.js to ${commitSha.slice(0, 7)}`);
+      if (saved !== false) {
+        renderRows();
+        setStatus(`Restored. The list now has ${movies.length} ${movies.length === 1 ? "movie" : "movies"}.\nThe list you had before is still in GitHub history. The live site updates in about 30-60 seconds.`, "ok");
+      }
+      $("versions").hidden = true;
+    } catch (error) {
+      try { await loadCatalog(true); } catch { /* keep the current list */ }
+      setStatus(`NOT restored. ${error.message}`, "err");
+    }
+  }
+
+  $("versionsBtn").addEventListener("click", async () => {
+    if (!hasToken()) return setStatus("Connect to GitHub first.", "err");
+    try {
+      setStatus("Loading earlier versions…", "ok");
+      const commits = await gh(`repos/${settings.owner}/${settings.repo}/commits?path=${FILE}&sha=${encodeURIComponent(settings.branch)}&per_page=6&cb=${Date.now()}`);
+      if (!Array.isArray(commits) || !commits.length) return setStatus("No earlier versions found.", "err");
+      lastCommits = commits;
+      renderVersions(commits);
+      setStatus("Choose a version to put back. Nothing changes until you confirm.", "ok");
+    } catch (error) {
+      setStatus(error.message, "err");
+    }
+  });
+
+  $("versions").addEventListener("click", async (event) => {
+    const okSha = event.target.closest("[data-restore-ok]")?.dataset.restoreOk;
+    if (okSha) { pendingRestore = null; await restoreVersion(okSha); return; }
+    if (event.target.closest("[data-restore-cancel]")) { pendingRestore = null; renderVersions(lastCommits); return; }
+    const shaToUse = event.target.closest("[data-restore]")?.dataset.restore;
+    if (shaToUse) { pendingRestore = shaToUse; renderVersions(lastCommits); }
+  });
 
   $("driveLink").addEventListener("input", (event) => {
     const id = T.extractDriveId(event.target.value);
