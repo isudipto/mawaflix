@@ -118,7 +118,9 @@
       const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.value)}?rel=0&playsinline=1`;
       $("playerOpen").href = `https://www.youtube.com/watch?v=${encodeURIComponent(video.value)}`;
       $("playerOpen").textContent = "Open on YouTube";
-      $("playerFrame").innerHTML = `<iframe src="${escapeHTML(src)}" title="${escapeHTML(title)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>`;
+      /* YouTube needs the page address as referrer. Without it YouTube blocks
+         the video and shows "Video player configuration error". */
+      $("playerFrame").innerHTML = `<iframe src="${escapeHTML(src)}" title="${escapeHTML(title)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
     } else if (video.kind === "link") {
       $("playerOpen").href = video.value;
       $("playerOpen").textContent = "Open video";
