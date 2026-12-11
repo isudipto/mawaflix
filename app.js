@@ -18,6 +18,35 @@
 
   const episodesOf = (movie) => (movie && movie.type === "series" && Array.isArray(movie.episodes) ? movie.episodes : []);
 
+  /* Full screen for the player. The app (WebView) cannot use the browser full
+     screen API, so the page has its own full screen mode. In the app the phone
+     turns to landscape by itself, like YouTube. */
+  const playerModal = document.querySelector(".player-modal");
+  const appBridge = window.MawaApp || null;
+  const inFullscreen = () => playerModal.classList.contains("is-fullscreen");
+
+  function setPlayerFullscreen(on) {
+    playerModal.classList.toggle("is-fullscreen", on);
+    document.body.classList.toggle("player-expanded", on);
+    $("playerNote").hidden = on;
+    $("playerFull").textContent = on ? "⤡" : "⛶";
+    $("playerFull").setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
+    if (appBridge && appBridge.setFullscreen) {
+      try { appBridge.setFullscreen(on); } catch (err) { /* old app build */ }
+    }
+  }
+
+  /* The app calls this when the phone's Back button leaves full screen. */
+  window.MawaPlayerExit = () => setPlayerFullscreen(false);
+
+  function lockLandscape(on) {
+    if (!screen.orientation || !screen.orientation.lock) return;
+    try {
+      if (on) screen.orientation.lock("landscape");
+      else screen.orientation.unlock();
+    } catch (err) { /* the browser may refuse; the user can turn the phone */ }
+  }
+
   function cardMarkup(movie, index = 0) {
     const episodes = episodesOf(movie);
     const badge = movie.featured
@@ -143,6 +172,7 @@
     $(id).hidden = true;
     if ($("detailModal").hidden && $("playerModal").hidden) document.body.style.overflow = "";
     if (id === "playerModal") {
+      if (inFullscreen()) setPlayerFullscreen(false);
       $("playerFrame").innerHTML = `<div class="player-placeholder"><span>▶</span><p>Choose a movie to start watching</p></div>`;
       $("playerOpen").hidden = true;
     }
@@ -196,20 +226,25 @@
     const episodes = episodesOf(state.selected);
     openPlayer(state.selected, episodes.length ? episodes[0] : null);
   });
-  /* Full screen for the player. On phones the Drive player needs our page in
-     full screen to use the full width. */
+  /* Full screen button. In the app the page fills the screen and the app turns
+     the phone to landscape. In a browser it also asks for real full screen. */
   $("playerFull").addEventListener("click", async () => {
-    const modal = document.querySelector(".player-modal");
-    try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
-        return;
-      }
-      if (modal.requestFullscreen) await modal.requestFullscreen();
-      else throw new Error("no fullscreen");
-    } catch {
-      showToast("This browser cannot expand the player. Tap Open in Drive.");
+    const on = !inFullscreen();
+    setPlayerFullscreen(on);
+    if (appBridge) return;
+    if (on && playerModal.requestFullscreen) {
+      try { await playerModal.requestFullscreen(); } catch (err) { /* page mode is enough */ }
+    } else if (!on && document.fullscreenElement) {
+      try { await document.exitFullscreen(); } catch (err) {}
     }
+    lockLandscape(on);
+  });
+
+  /* The user left the browser full screen with Back or Escape. */
+  document.addEventListener("fullscreenchange", () => {
+    if (document.fullscreenElement || !inFullscreen() || appBridge) return;
+    setPlayerFullscreen(false);
+    lockLandscape(false);
   });
 
   $("aboutButton").addEventListener("click", () => showToast("MawaFlix — your personal movie collection."));

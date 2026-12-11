@@ -2,13 +2,18 @@ package com.mawaflix.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -20,17 +25,24 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /* MawaFlix app shell: opens the live site in a WebView.
+   The app also does full screen: it hides the bars, turns the phone to
+   landscape and lets a video (YouTube, Drive) fill the screen, like YouTube.
    If the phone has no working WebView, the app shows a message and a
    button that opens the site in the phone's browser instead of crashing. */
 public class MainActivity extends Activity {
 
     private static final String HOME = "https://isudipto.github.io/mawaflix/";
     private WebView web;
+    private FrameLayout root;
+    private View customView;
+    private WebChromeClient.CustomViewCallback customCallback;
+    private WebChromeClient chrome;
+    private boolean appFullscreen;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         setContentView(root);
         try {
             web = buildWebView(root, state);
@@ -39,7 +51,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private WebView buildWebView(FrameLayout root, Bundle state) {
+    private WebView buildWebView(FrameLayout parent, Bundle state) {
         WebView view = new WebView(this);
         view.setBackgroundColor(Color.parseColor("#08090d"));
         view.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -69,19 +81,116 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+
+        chrome = new WebChromeClient() {
+            /* A video or an embedded player asked for full screen. */
+            @Override
+            public void onShowCustomView(View custom, CustomViewCallback callback) {
+                if (customView != null) {
+                    callback.onCustomViewHidden();
+                    return;
+                }
+                customView = custom;
+                customCallback = callback;
+                parent.addView(custom, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+                applyFullscreen(true);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                hideCustomView();
+            }
+
+            /* Allow protected media so Drive and YouTube players can play. */
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            request.grant(request.getResources());
+                        } catch (Throwable ignored) {
+                            /* Deny by doing nothing. */
+                        }
+                    }
+                });
+            }
+        };
+
         try {
-            view.setWebChromeClient(new WebChromeClient());
+            view.setWebChromeClient(chrome);
         } catch (Throwable ignored) {
             /* Not needed for the site to work. */
         }
+        view.addJavascriptInterface(new AppBridge(), "MawaApp");
 
-        root.addView(view);
+        parent.addView(view);
         if (state == null) view.loadUrl(HOME);
         else view.restoreState(state);
         return view;
     }
 
-    private void showFallback(FrameLayout root, Throwable problem) {
+    /* The web page calls this when its own full screen button is tapped. */
+    private class AppBridge {
+        @JavascriptInterface
+        public void setFullscreen(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (on) {
+                        applyFullscreen(true);
+                    } else if (customView == null) {
+                        applyFullscreen(false);
+                    } else {
+                        appFullscreen = false;
+                    }
+                }
+            });
+        }
+    }
+
+    /* Turn the screen to landscape and hide the bars, or go back. */
+    private void applyFullscreen(boolean on) {
+        appFullscreen = on;
+        try {
+            setRequestedOrientation(on
+                    ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        } catch (Throwable ignored) {
+            /* Some phones refuse the request; the video still plays. */
+        }
+        View decor = getWindow().getDecorView();
+        if (on) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
+                    | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            if (Build.VERSION.SDK_INT >= 19) {
+                decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+            }
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
+                    | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        }
+    }
+
+    private void hideCustomView() {
+        if (customView == null) return;
+        root.removeView(customView);
+        customView = null;
+        if (customCallback != null) {
+            customCallback.onCustomViewHidden();
+            customCallback = null;
+        }
+        applyFullscreen(appFullscreen);
+    }
+
+    private void showFallback(FrameLayout parent, Throwable problem) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
@@ -120,8 +229,8 @@ public class MainActivity extends Activity {
         });
         box.addView(open);
 
-        root.removeAllViews();
-        root.addView(box);
+        parent.removeAllViews();
+        parent.addView(box);
     }
 
     @Override
@@ -132,6 +241,15 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (customView != null) {
+            hideCustomView();
+            return;
+        }
+        if (appFullscreen) {
+            applyFullscreen(false);
+            if (web != null) web.evaluateJavascript("window.MawaPlayerExit && window.MawaPlayerExit()", null);
+            return;
+        }
         if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
