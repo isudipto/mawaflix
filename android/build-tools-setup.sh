@@ -2,10 +2,12 @@
 # Downloads the Java and Android build tools that the APK build needs.
 # Everything goes to $TEMP/apkbuild. Nothing is installed on the system.
 set -e
+mkdir -p "$TEMP/apkbuild"
 cd "$TEMP/apkbuild"
 
 echo "== JDK"
 if [ ! -d jdk/home ]; then
+  [ -f jdk.zip ] || curl -sL -o jdk.zip "https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk"
   mkdir -p jdk
   unzip -q -o jdk.zip -d jdk
   mv jdk/jdk-* jdk/home 2>/dev/null || true
