@@ -60,5 +60,16 @@ window.MOVIES = [
     driveId: "1IZIMdV-3Dhm4frCklofHxm0645spNDKF",
     featured: false,
     colors: ["#43232e", "#161720"]
+  },
+  {
+    id: "dark-shadows",
+    title: "Dark Shadows",
+    year: 2012,
+    genre: "Horror Comedy",
+    description: "Dark Shadows is a 2012 horror comedy film based on the Gothic television soap opera of the same name. Directed by Tim Burton, the film stars Johnny Depp alongside Michelle Pfeiffer, Eva Green, Jackie Earle Haley, Jonny Lee Miller, Chloë Grace Moretz, Helena Bonham Carter, and Bella Heathcote in a dual role. Christopher Lee has a small role in the film, marking his 200th film appearance and his fifth and final collaboration with Burton. Jonathan Frid, star of the original Dark Shadows series, makes a cameo appearance, and died shortly before the film was released. One of the film's producers, Richard D. Zanuck, died two months after its release. As of 2026, it is also Burton's last movie with frequent collaborators Johnny Depp and Helena Bonham Carter.",
+    poster: "https://upload.wikimedia.org/wikipedia/en/9/9b/Dark_Shadows_%282012_film%29_poster.jpg",
+    driveId: "1_KfZHdgYHJv8UkM851NwmRZfxloRbs2i",
+    featured: false,
+    colors: ["#43232e", "#161720"]
   }
 ];
