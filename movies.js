@@ -49,5 +49,16 @@ window.MOVIES = [
     driveId: "1734CRCfYzPh7-rTE3kp1pMsNAgXERmp0",
     featured: false,
     colors: ["#43232e", "#161720"]
+  },
+  {
+    id: "tangled",
+    title: "Tangled",
+    year: 2010,
+    genre: "Romantic Fantasy Comedy",
+    description: "Tangled is an upcoming American musical romantic fantasy comedy film and a live-action adaptation of Disney's 2010 animated film, itself loosely based on the 1812 fairy tale \"Rapunzel\" by the Brothers Grimm. Directed by Michael Gracey and written by Jennifer Kaytin Robinson and Michael Montemayor, the film stars Teagan Croft, Milo Manheim, and Kathryn Hahn.",
+    poster: "https://upload.wikimedia.org/wikipedia/en/4/4e/Tangled_2028_logo.jpg",
+    driveId: "1IZIMdV-3Dhm4frCklofHxm0645spNDKF",
+    featured: false,
+    colors: ["#43232e", "#161720"]
   }
 ];
