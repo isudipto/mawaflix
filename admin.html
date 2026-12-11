@@ -48,6 +48,9 @@
   .ver{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
   .warn{background:#2a1416;border:1px solid #6b2a2e;border-radius:9px;padding:12px;font-size:12px;color:#ffc3c6;line-height:1.55;margin-top:12px}
   code{background:#00000055;padding:1px 4px;border-radius:4px;font-size:12px}
+  .title-row{display:flex;gap:8px}
+  .title-row input{flex:1;min-width:0}
+  .title-row button{white-space:nowrap;padding:9px 13px}
 </style>
 </head>
 <body>
@@ -93,7 +96,11 @@
 
       <form id="movieForm">
         <label for="title">Title *</label>
-        <input id="title" required placeholder="The Last Horizon">
+        <div class="title-row">
+          <input id="title" required placeholder="The Last Horizon">
+          <button type="button" id="lookupBtn">Find details</button>
+        </div>
+        <p class="tiny" style="margin:6px 0 0">Type the movie name and click <b>Find details</b>. Year, genre, description and poster come from Wikipedia. Rating and duration you type yourself.</p>
 
         <label for="driveLink">Google Drive link or file ID</label>
         <input id="driveLink" placeholder="https://drive.google.com/file/d/FILE_ID/view">
@@ -484,6 +491,62 @@
   });
 
   $("resetBtn").addEventListener("click", () => { $("movieForm").reset(); fillForm(null); });
+
+  /* Look up a movie on Wikipedia. No key and no account are needed. */
+  function guessGenre(extract) {
+    const match = String(extract || "").match(/\bis an? (?:\d{4} )?([^.,;]{3,70}?) film\b/i);
+    if (!match) return "";
+    const countries = /^(american|british|indian|bengali|bangladeshi|pakistani|japanese|french|german|italian|spanish|korean|chinese|canadian|australian|russian|mexican|nigerian|danish|swedish|irish|new zealand)\s+/i;
+    const words = match[1].replace(countries, "").trim().split(/\s+/)
+      .filter((w) => !/^(directed|written|produced|by)$/i.test(w))
+      .slice(-3);
+    return words.join(" ").replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
+  async function wikiLookup(query) {
+    const search = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query + " film")}&srlimit=5&format=json&origin=*`;
+    const found = await (await fetch(search, { cache: "no-store" })).json();
+    const hits = found?.query?.search || [];
+    if (!hits.length) return null;
+    const best = hits.find((h) => /\((film|\d{4} film)\)$/i.test(h.title)) || hits[0];
+    const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(best.title)}`;
+    const page = await (await fetch(url, { cache: "no-store" })).json();
+    return page && page.extract ? page : null;
+  }
+
+  function fillFromWiki(page) {
+    const clean = String(page.title || "").replace(/\s*\((film|movie|\d{4} film)\)$/i, "").trim();
+    if (clean) $("title").value = clean;
+    const text = `${page.description || ""} ${page.extract || ""}`;
+    const year = (text.match(/\b(18|19|20)\d{2}\b/) || [])[0];
+    if (year) $("year").value = year;
+    const genre = guessGenre(page.extract || "");
+    if (genre) $("genre").value = genre;
+    if (page.extract) $("description").value = page.extract.trim();
+    const img = page.originalimage?.source || page.thumbnail?.source || "";
+    if (img) $("poster").value = String(img).split("?")[0];
+  }
+
+  $("lookupBtn").addEventListener("click", async () => {
+    const query = $("title").value.trim();
+    if (!query) return setStatus("Type a movie name first, then click Find details.", "err");
+    const btn = $("lookupBtn");
+    btn.disabled = true;
+    setStatus(`Looking up "${query}" on Wikipedia…`, "ok");
+    try {
+      const page = await wikiLookup(query);
+      if (!page) {
+        setStatus(`No Wikipedia page found for "${query}". Type the details by hand.`, "err");
+        return;
+      }
+      fillFromWiki(page);
+      setStatus(`Filled from Wikipedia: ${page.title}. Check the fields, add the Drive link, then save.\nRating and duration are not on Wikipedia, so type them if you want them.`, "ok");
+    } catch (error) {
+      setStatus(`Lookup failed. ${error.message}\nType the details by hand.`, "err");
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   /* Undo: list the last saves of movies.js and put one of them back. */
   function renderVersions(commits) {
