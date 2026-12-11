@@ -67,7 +67,22 @@ Notes:
 
 `npm start` serves the site and the admin page on `http://127.0.0.1:5050` for a local preview. It changes no files. Node.js 18 or newer is needed.
 
-## 3. Test locally
+## 3. Android app
+
+The file `mawaflix.apk` is a small Android app. It opens the live MawaFlix site in a full screen window, with no address bar. Links to other sites open in the phone's own apps.
+
+To install:
+1. On the phone, open `https://YOUR-USERNAME.github.io/mawaflix/mawaflix.apk`.
+2. Allow the browser to install an unknown app, if it asks.
+3. Open **MawaFlix** from the app list.
+
+Video playback inside the app still uses Google Drive's player, the same as the website.
+
+The source is in `android/`. To rebuild:
+1. Run `bash android/build-tools-setup.sh` once. It downloads Java and the Android build tools into the temp folder, not into the system.
+2. Run `bash android/build-apk.sh`. It writes `android/mawaflix.apk`.
+
+## 4. Test locally
 
 You can open `index.html` directly in a browser. For a local web server, run this from the project folder:
 
