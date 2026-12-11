@@ -42,6 +42,7 @@
   .link-btn.edit{color:#8ecbff}
   #log{margin-top:12px;font-size:13px;line-height:1.5;min-height:20px;white-space:pre-wrap}
   .ok{color:#5ddb8f}.err{color:#ff8a90}
+  #listStatus{font-size:13px;line-height:1.5;margin:0 0 14px;min-height:20px;white-space:pre-wrap;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)}
   .warn{background:#2a1416;border:1px solid #6b2a2e;border-radius:9px;padding:12px;font-size:12px;color:#ffc3c6;line-height:1.55;margin-top:12px}
   code{background:#00000055;padding:1px 4px;border-radius:4px;font-size:12px}
 </style>
@@ -127,6 +128,7 @@
       <button id="refreshBtn">Reload from GitHub</button>
       <a href="index.html" class="badge" style="text-decoration:none;padding:10px 14px">Open site</a>
     </div>
+    <div id="listStatus" role="status" aria-live="polite">Connect to GitHub to load movies.</div>
     <table>
       <thead><tr><th>Movie</th><th>Genre</th><th>Drive</th><th></th></tr></thead>
       <tbody id="rows"><tr><td colspan="4" class="tiny">Connect to GitHub to load movies.</td></tr></tbody>
@@ -145,11 +147,19 @@
   let sha = null;
   let movies = [];
   let editingId = null;
+  let pendingDelete = null;
+
+  const setStatus = (text, kind = "ok") => {
+    const el = $("listStatus");
+    el.className = kind;
+    el.textContent = text;
+  };
 
   const log = (text, kind = "ok") => {
     const el = $("log");
     el.className = kind;
     el.textContent = text;
+    setStatus(text, kind);
   };
 
   const saveSettings = () => localStorage.setItem(STORE_KEY, JSON.stringify(settings));
@@ -286,9 +296,11 @@
         <td>${m.driveId
           ? `<span class="drive-ok">set</span><div class="tiny">${escapeHTML(m.driveId)}</div>`
           : '<span class="drive-no">missing</span>'}</td>
-        <td>
-          <button class="link-btn edit" type="button" data-edit="${escapeHTML(m.id)}">Edit</button>
-          <button class="link-btn" type="button" data-delete="${escapeHTML(m.id)}">Delete</button>
+        <td>${pendingDelete === m.id
+          ? `<button class="link-btn" type="button" data-confirm="${escapeHTML(m.id)}" style="color:#5ddb8f">Yes, delete</button>
+             <button class="link-btn edit" type="button" data-cancel="1">Cancel</button>`
+          : `<button class="link-btn edit" type="button" data-edit="${escapeHTML(m.id)}">Edit</button>
+             <button class="link-btn" type="button" data-delete="${escapeHTML(m.id)}">Delete</button>`}
         </td>
       </tr>`).join("");
   }
@@ -385,24 +397,50 @@
     }
   });
 
+  async function deleteMovie(id) {
+    const movie = movies.find((m) => m.id === id);
+    if (!movie) return;
+    setStatus(`Deleting "${movie.title}"…`, "ok");
+    try {
+      movies = movies.filter((m) => m.id !== id);
+      renderRows();
+      const saved = await commitCatalog(`Delete movie: ${movie.title}`);
+      if (saved !== false) setStatus(`Deleted "${movie.title}". Now ${movies.length} ${movies.length === 1 ? "movie" : "movies"}.\nThe live site updates in about 30-60 seconds.`, "ok");
+    } catch (error) {
+      log(error.message, "err");
+      try { await loadCatalog(); } catch { /* keep the current list */ }
+    }
+  }
+
   $("rows").addEventListener("click", async (event) => {
     const editId = event.target.closest("[data-edit]")?.dataset.edit;
     if (editId) {
+      pendingDelete = null;
       fillForm(movies.find((m) => m.id === editId));
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
-    const deleteId = event.target.closest("[data-delete]")?.dataset.delete;
-    if (!deleteId) return;
-    const movie = movies.find((m) => m.id === deleteId);
-    if (!confirm(`Delete "${movie?.title}" from movies.js?`)) return;
-    try {
-      movies = movies.filter((m) => m.id !== deleteId);
+
+    const confirmId = event.target.closest("[data-confirm]")?.dataset.confirm;
+    if (confirmId) {
+      pendingDelete = null;
+      await deleteMovie(confirmId);
+      return;
+    }
+
+    if (event.target.closest("[data-cancel]")) {
+      pendingDelete = null;
       renderRows();
-      await commitCatalog(`Delete movie: ${movie?.title || deleteId}`);
-    } catch (error) {
-      log(error.message, "err");
-      try { await loadCatalog(); } catch { /* keep the current list */ }
+      setStatus("Delete cancelled.", "ok");
+      return;
+    }
+
+    const deleteId = event.target.closest("[data-delete]")?.dataset.delete;
+    if (deleteId) {
+      pendingDelete = deleteId;
+      renderRows();
+      const movie = movies.find((m) => m.id === deleteId);
+      setStatus(`Delete "${movie?.title}"? Click "Yes, delete" to confirm.`, "ok");
     }
   });
 
