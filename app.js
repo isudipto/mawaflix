@@ -16,11 +16,20 @@
     </div>`;
   }
 
+  const episodesOf = (movie) => (movie && movie.type === "series" && Array.isArray(movie.episodes) ? movie.episodes : []);
+
   function cardMarkup(movie, index = 0) {
+    const episodes = episodesOf(movie);
+    const badge = movie.featured
+      ? '<span class="card-badge">FEATURED</span>'
+      : episodes.length ? '<span class="card-badge series">SERIES</span>' : "";
+    const sub = episodes.length
+      ? `${escapeHTML(movie.genre)} · ${episodes.length} ${episodes.length === 1 ? "episode" : "episodes"}`
+      : `${escapeHTML(movie.genre)} · ${escapeHTML(movie.year)}`;
     return `<article class="movie-card" data-id="${escapeHTML(movie.id)}" tabindex="0" role="button" aria-label="View ${escapeHTML(movie.title)}">
-      <div class="poster">${posterMarkup(movie, index === 0)}${movie.featured ? '<span class="card-badge">FEATURED</span>' : ""}</div>
+      <div class="poster">${posterMarkup(movie, index === 0)}${badge}</div>
       <div class="card-info"><h3 class="card-title">${escapeHTML(movie.title)}</h3>
-      <div class="card-sub"><span>${escapeHTML(movie.genre)} · ${escapeHTML(movie.year)}</span><span>★ ${escapeHTML(movie.rating)}</span></div></div>
+      <div class="card-sub"><span>${sub}</span><span>★ ${escapeHTML(movie.rating)}</span></div></div>
     </article>`;
   }
 
@@ -61,6 +70,13 @@
     $("detailLabel").textContent = `${movie.genre.toUpperCase()} · MAWAFLIX COLLECTION`;
     $("detailMeta").innerHTML = `<span>★ ${escapeHTML(movie.rating)}</span><span>${escapeHTML(movie.year)}</span><span>${escapeHTML(movie.duration || "")}</span><span>${escapeHTML(movie.genre)}</span>`;
     $("detailDescription").textContent = movie.description || "No description added yet.";
+    const episodes = episodesOf(movie);
+    $("detailEpisodes").hidden = episodes.length === 0;
+    $("detailEpisodes").innerHTML = episodes.map((ep, i) => `<button class="ep-play" type="button" data-episode="${i}">
+        <span class="ep-num">${i + 1}</span><span class="ep-name">${escapeHTML(ep.title)}</span><span class="ep-go">▶</span>
+      </button>`).join("");
+    $("detailPlay").textContent = episodes.length ? "▶ Play episode 1" : movie.type === "series" ? "▶ No episodes yet" : "▶ Play movie";
+    $("detailPlay").disabled = movie.type === "series" && episodes.length === 0;
     $("detailArt").innerHTML = movie.poster ? `<img src="${escapeHTML(movie.poster)}" alt="">` : "";
     if (!movie.poster) $("detailArt").style.background = `linear-gradient(110deg,${movie.colors?.[0] || "#43232e"},${movie.colors?.[1] || "#161720"})`;
     $("detailModal").hidden = false;
@@ -74,14 +90,17 @@
     return match ? (match[1] || match[2] || match[3] || match[4] || "") : "";
   }
 
-  function openPlayer(movie) {
+  function openPlayer(movie, episode) {
     if (!movie) return;
-    const fileId = driveFileId(movie.driveId);
+    const episodes = episodesOf(movie);
+    const part = episode || (episodes.length ? episodes[0] : null);
+    const fileId = driveFileId(part ? part.driveId : movie.driveId);
     $("detailModal").hidden = true;
-    $("playerTitle").textContent = movie.title;
+    $("playerTitle").textContent = part ? `${movie.title} — ${part.title}` : movie.title;
     if (!fileId) {
-      $("playerFrame").innerHTML = `<div class="player-placeholder"><span>▶</span><p>Google Drive video ID not added yet.</p></div>`;
-      showToast("Add this movie's Google Drive ID in movies.js first.");
+      const message = movie.type === "series" ? "No episodes added yet." : "Google Drive video ID not added yet.";
+      $("playerFrame").innerHTML = `<div class="player-placeholder"><span>▶</span><p>${message}</p></div>`;
+      showToast(message);
     } else {
       const src = `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
       $("playerFrame").innerHTML = `<iframe src="${src}" title="${escapeHTML(movie.title)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>`;
@@ -111,6 +130,11 @@
       renderGenres(); renderMovies();
       return;
     }
+    const episode = event.target.closest("[data-episode]");
+    if (episode && state.selected) {
+      openPlayer(state.selected, episodesOf(state.selected)[Number(episode.dataset.episode)]);
+      return;
+    }
     const card = event.target.closest(".movie-card");
     if (card) openDetails(card.dataset.id);
     const close = event.target.closest("[data-close]");
@@ -134,7 +158,11 @@
   $("sortSelect").addEventListener("change", e => { state.sort = e.target.value; renderMovies(); });
   $("heroPlay").addEventListener("click", () => openPlayer(movies.find(m => m.featured) || movies[0]));
   $("heroDetails").addEventListener("click", () => openDetails((movies.find(m => m.featured) || movies[0])?.id));
-  $("detailPlay").addEventListener("click", () => openPlayer(state.selected));
+  $("detailPlay").addEventListener("click", () => {
+    if (!state.selected) return;
+    const episodes = episodesOf(state.selected);
+    openPlayer(state.selected, episodes.length ? episodes[0] : null);
+  });
   $("aboutButton").addEventListener("click", () => showToast("MawaFlix — your personal movie collection."));
   $("yearNow").textContent = new Date().getFullYear();
 

@@ -22,8 +22,8 @@
   h2{margin:0 0 4px;font-size:17px}
   p.hint{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.5}
   label{display:block;font-size:12px;color:var(--muted);margin:12px 0 5px}
-  input,textarea{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:9px 11px;font:inherit;font-size:14px;outline:none}
-  input:focus,textarea:focus{border-color:#ff354055}
+  input,textarea,select{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:9px 11px;font:inherit;font-size:14px;outline:none}
+  input:focus,textarea:focus,select:focus{border-color:#ff354055}
   textarea{resize:vertical;min-height:70px}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .check{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px}
@@ -51,6 +51,10 @@
   .title-row{display:flex;gap:8px}
   .title-row input{flex:1;min-width:0}
   .title-row button{white-space:nowrap;padding:9px 13px}
+  .ep-row{display:grid;grid-template-columns:1fr 1.3fr auto;gap:8px;margin-top:8px;align-items:start}
+  .ep-row input{font-size:13px}
+  .ep-row button{padding:8px 10px}
+  @media(max-width:600px){.ep-row{grid-template-columns:1fr;gap:6px}}
 </style>
 </head>
 <body>
@@ -102,9 +106,24 @@
         </div>
         <p class="tiny" style="margin:6px 0 0">Type the movie name and click <b>Find details</b>. Year, genre, description and poster come from Wikipedia. Rating and duration you type yourself.</p>
 
-        <label for="driveLink">Google Drive link or file ID</label>
-        <input id="driveLink" placeholder="https://drive.google.com/file/d/FILE_ID/view">
-        <p class="tiny" id="driveHint">Accepted: /file/d/ID/view, ?id=ID, open?id=ID, or the plain ID.</p>
+        <label for="type">Movie or web series?</label>
+        <select id="type">
+          <option value="movie">Movie</option>
+          <option value="series">Web series</option>
+        </select>
+
+        <div id="movieDrive">
+          <label for="driveLink">Google Drive link or file ID</label>
+          <input id="driveLink" placeholder="https://drive.google.com/file/d/FILE_ID/view">
+          <p class="tiny" id="driveHint">Accepted: /file/d/ID/view, ?id=ID, open?id=ID, or the plain ID.</p>
+        </div>
+
+        <div id="seriesBox" hidden>
+          <label>Episodes</label>
+          <div id="episodeRows"></div>
+          <button type="button" id="addEpisodeBtn" style="margin-top:8px">+ Add episode</button>
+          <p class="tiny" id="seriesHint" style="margin:6px 0 0">One row per episode. Paste that episode's Google Drive link. All episodes stay in one card on the site.</p>
+        </div>
 
         <div class="row">
           <div><label for="year">Year</label><input id="year" inputmode="numeric" placeholder="2025"></div>
@@ -145,7 +164,7 @@
     <div id="versions" hidden></div>
     <div id="listStatus" role="status" aria-live="polite">Connect to GitHub to load movies.</div>
     <table>
-      <thead><tr><th>Movie</th><th>Genre</th><th>Drive</th><th></th></tr></thead>
+      <thead><tr><th>Title</th><th>Genre</th><th>Drive</th><th></th></tr></thead>
       <tbody id="rows"><tr><td colspan="4" class="tiny">Connect to GitHub to load movies.</td></tr></tbody>
     </table>
   </section>
@@ -322,7 +341,7 @@
       log("GitHub saved a different file. Click Reload from GitHub and try again.", "err");
       return false;
     }
-    log(`Saved. Commit ${commit} on ${settings.branch}. Now ${movies.length} ${movies.length === 1 ? "movie" : "movies"}.\nThe live site updates in about 30-60 seconds.`);
+    log(`Saved. Commit ${commit} on ${settings.branch}. Now ${movies.length} ${movies.length === 1 ? "entry" : "entries"}.\nThe live site updates in about 30-60 seconds.`);
     return true;
   }
 
@@ -333,28 +352,82 @@
   function renderRows() {
     const rows = $("rows");
     if (!movies.length) {
-      rows.innerHTML = '<tr><td colspan="4" class="tiny">No movies yet. Add the first one.</td></tr>';
+      rows.innerHTML = '<tr><td colspan="4" class="tiny">Nothing here yet. Add the first movie or series.</td></tr>';
       return;
     }
-    rows.innerHTML = movies.map((m) => `
-      <tr>
-        <td><strong>${escapeHTML(m.title)}</strong><div class="tiny">${escapeHTML(m.year || "")}${m.featured ? " · featured" : ""}</div></td>
-        <td>${escapeHTML(m.genre || "")}</td>
-        <td>${m.driveId
+    rows.innerHTML = movies.map((m) => {
+      const episodes = m.type === "series" && Array.isArray(m.episodes) ? m.episodes : [];
+      const drive = episodes.length
+        ? `<span class="drive-ok">set</span><div class="tiny">${episodes.length} ${episodes.length === 1 ? "episode" : "episodes"}</div>`
+        : m.driveId
           ? `<span class="drive-ok">set</span><div class="tiny">${escapeHTML(m.driveId)}</div>`
-          : '<span class="drive-no">missing</span>'}</td>
+          : '<span class="drive-no">missing</span>';
+      const kind = m.type === "series" ? "series" : "movie";
+      return `
+      <tr>
+        <td><strong>${escapeHTML(m.title)}</strong><div class="tiny">${escapeHTML(m.year || "")} · ${kind}${m.featured ? " · featured" : ""}</div></td>
+        <td>${escapeHTML(m.genre || "")}</td>
+        <td>${drive}</td>
         <td>${pendingDelete === m.id
           ? `<button class="link-btn" type="button" data-confirm="${escapeHTML(m.id)}" style="color:#5ddb8f">Yes, delete</button>
              <button class="link-btn edit" type="button" data-cancel="1">Cancel</button>`
           : `<button class="link-btn edit" type="button" data-edit="${escapeHTML(m.id)}">Edit</button>
              <button class="link-btn" type="button" data-delete="${escapeHTML(m.id)}">Delete</button>`}
         </td>
-      </tr>`).join("");
+      </tr>`;
+    }).join("");
+  }
+
+  /* Movie or series: show only the fields that fit. */
+  function syncType() {
+    const series = $("type").value === "series";
+    $("movieDrive").hidden = series;
+    $("seriesBox").hidden = !series;
+    if (series && !$("episodeRows").children.length) $("episodeRows").append(epRow());
+    $("formTitle").textContent = editingId
+      ? `Edit: ${$("title").value || (series ? "web series" : "movie")}`
+      : (series ? "Add a web series" : "Add a movie");
+  }
+
+  function epRow(ep) {
+    const row = document.createElement("div");
+    row.className = "ep-row";
+    const name = document.createElement("input");
+    name.className = "ep-title";
+    name.placeholder = "S1E1 Episode name";
+    name.value = (ep && ep.title) || "";
+    const link = document.createElement("input");
+    link.className = "ep-link";
+    link.placeholder = "Google Drive link or file ID";
+    link.value = (ep && ep.driveId) || "";
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "link-btn";
+    remove.dataset.removeEp = "1";
+    remove.textContent = "Remove";
+    row.append(name, link, remove);
+    return row;
+  }
+
+  function renderEpisodeRows(episodes) {
+    const box = $("episodeRows");
+    box.innerHTML = "";
+    (episodes && episodes.length ? episodes : [{}]).forEach((ep) => box.append(epRow(ep)));
+  }
+
+  function collectEpisodes() {
+    return [...$("episodeRows").querySelectorAll(".ep-row")]
+      .map((row) => ({
+        title: row.querySelector(".ep-title").value,
+        driveId: row.querySelector(".ep-link").value
+      }))
+      .filter((ep) => ep.title.trim() || ep.driveId.trim());
   }
 
   function fillForm(movie) {
     editingId = movie ? movie.id : null;
     $("formTitle").textContent = movie ? `Edit: ${movie.title}` : "Add a movie";
+    $("type").value = movie?.type === "series" ? "series" : "movie";
     $("title").value = movie?.title || "";
     $("driveLink").value = movie?.driveId || "";
     $("year").value = movie?.year || "";
@@ -365,8 +438,23 @@
     $("poster").value = movie?.poster || "";
     $("colors").value = Array.isArray(movie?.colors) ? movie.colors.join(", ") : "";
     $("featured").checked = Boolean(movie?.featured);
+    renderEpisodeRows(movie?.episodes || []);
     $("saveBtn").textContent = movie ? "Save changes to GitHub" : "Save to GitHub";
+    syncType();
   }
+
+  $("type").addEventListener("change", syncType);
+  $("addEpisodeBtn").addEventListener("click", () => $("episodeRows").append(epRow()));
+  $("episodeRows").addEventListener("click", (event) => {
+    const remove = event.target.closest("[data-remove-ep]");
+    if (!remove) return;
+    const rows = $("episodeRows").querySelectorAll(".ep-row");
+    if (rows.length === 1) {
+      rows[0].querySelectorAll("input").forEach((input) => { input.value = ""; });
+      return;
+    }
+    remove.closest(".ep-row").remove();
+  });
 
   $("connectBtn").addEventListener("click", async () => {
     settings = {
@@ -400,6 +488,8 @@
     if (!hasToken()) return log("Connect to GitHub first.", "err");
     const payload = {
       title: $("title").value,
+      type: $("type").value,
+      episodes: collectEpisodes(),
       driveId: $("driveLink").value,
       year: $("year").value,
       genre: $("genre").value,
@@ -421,12 +511,12 @@
         if (movie.featured) next.forEach((m) => { m.featured = false; });
         next[index] = movie;
         movies = next;
-        await commitCatalog(`Update movie: ${movie.title}`);
+        await commitCatalog(`Update ${movie.type === "series" ? "series" : "movie"}: ${movie.title}`);
       } else {
         if (movie.featured) next.forEach((m) => { m.featured = false; });
         next.push(movie);
         movies = next;
-        await commitCatalog(`Add movie: ${movie.title}`);
+        await commitCatalog(`Add ${movie.type === "series" ? "series" : "movie"}: ${movie.title}`);
       }
       renderRows();
       $("movieForm").reset();
@@ -446,7 +536,7 @@
     try {
       movies = movies.filter((m) => m.id !== id);
       renderRows();
-      const saved = await commitCatalog(`Delete movie: ${movie.title}`);
+      const saved = await commitCatalog(`Delete ${movie.type === "series" ? "series" : "movie"}: ${movie.title}`);
       if (saved !== false) setStatus(`Deleted "${movie.title}". Now ${movies.length} ${movies.length === 1 ? "movie" : "movies"}.\nThe live site updates in about 30-60 seconds.`, "ok");
     } catch (error) {
       try { await loadCatalog(true); } catch { /* keep the current list */ }
@@ -503,19 +593,19 @@
     return words.join(" ").replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
-  async function wikiLookup(query) {
-    const search = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query + " film")}&srlimit=5&format=json&origin=*`;
+  async function wikiLookup(query, series) {
+    const search = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query + (series ? " TV series" : " film"))}&srlimit=5&format=json&origin=*`;
     const found = await (await fetch(search, { cache: "no-store" })).json();
     const hits = found?.query?.search || [];
     if (!hits.length) return null;
-    const best = hits.find((h) => /\((film|\d{4} film)\)$/i.test(h.title)) || hits[0];
+    const best = hits.find((h) => /\((film|TV series|\d{4} (film|TV series))$/i.test(h.title)) || hits[0];
     const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(best.title)}`;
     const page = await (await fetch(url, { cache: "no-store" })).json();
     return page && page.extract ? page : null;
   }
 
   function fillFromWiki(page) {
-    const clean = String(page.title || "").replace(/\s*\((film|movie|\d{4} film)\)$/i, "").trim();
+    const clean = String(page.title || "").replace(/\s*\((film|movie|TV series|\d{4} (film|TV series))\)$/i, "").trim();
     if (clean) $("title").value = clean;
     const text = `${page.description || ""} ${page.extract || ""}`;
     const year = (text.match(/\b(18|19|20)\d{2}\b/) || [])[0];
@@ -534,7 +624,7 @@
     btn.disabled = true;
     setStatus(`Looking up "${query}" on Wikipedia…`, "ok");
     try {
-      const page = await wikiLookup(query);
+      const page = await wikiLookup(query, $("type").value === "series");
       if (!page) {
         setStatus(`No Wikipedia page found for "${query}". Type the details by hand.`, "err");
         return;
@@ -613,6 +703,7 @@
   });
 
   loadSettings();
+  fillForm(null);
   if (hasToken()) loadCatalog().catch((error) => log(error.message, "err"));
 })();
 </script>

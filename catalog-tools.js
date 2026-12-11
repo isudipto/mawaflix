@@ -5,8 +5,8 @@
 */
 (function (root) {
   const FIELD_ORDER = [
-    "id", "title", "year", "genre", "rating", "duration",
-    "description", "poster", "driveId", "featured", "colors"
+    "id", "title", "type", "year", "genre", "rating", "duration",
+    "description", "poster", "driveId", "episodes", "featured", "colors"
   ];
 
   /* Read a Drive file ID from a share link, or return "" for empty input and null for bad input. */
@@ -48,7 +48,13 @@
         ...FIELD_ORDER.filter((k) => movie[k] !== undefined),
         ...Object.keys(movie).filter((k) => !FIELD_ORDER.includes(k))
       ];
-      const lines = keys.map((k) => `    ${k}: ${formatValue(movie[k])}`);
+      const lines = keys.map((k) => {
+        if (k === "episodes" && Array.isArray(movie[k])) {
+          const rows = movie[k].map((ep) => `      { title: ${JSON.stringify(String(ep.title || ""))}, driveId: ${JSON.stringify(String(ep.driveId || ""))} }`).join(",\n");
+          return `    episodes: [\n${rows}\n    ]`;
+        }
+        return `    ${k}: ${formatValue(movie[k])}`;
+      });
       return `  {\n${lines.join(",\n")}\n  }`;
     }).join(",\n");
 
@@ -84,6 +90,7 @@
   function normalizeMovie(input, movies, current) {
     const title = String(input.title || "").trim();
     if (!title) throw new Error("Title is required.");
+    const type = String(input.type || "").toLowerCase() === "series" ? "series" : "movie";
 
     const rawDrive = String(input.driveId || input.driveLink || "").trim();
     let driveId = "";
@@ -101,6 +108,7 @@
     const movie = {
       id: current ? current.id : makeId(title, movies),
       title,
+      type,
       year: Number.isFinite(year) && year > 1800 ? year : (current?.year ?? ""),
       genre: String(input.genre || "").trim() || current?.genre || "Drama",
       rating: String(input.rating || "").trim() || current?.rating || "",
@@ -111,6 +119,24 @@
       featured: input.featured === true || input.featured === "true" || input.featured === "on",
       colors: normalizeColors(input.colors) || current?.colors || ["#43232e", "#161720"]
     };
+
+    if (type === "series") {
+      const source = Array.isArray(input.episodes) ? input.episodes : (current && current.episodes) || [];
+      const episodes = [];
+      source.forEach((ep, index) => {
+        const raw = String((ep && ep.driveId) || "").trim();
+        if (!raw) return;
+        const name = String((ep && ep.title) || "").trim() || `Episode ${index + 1}`;
+        const parsed = extractDriveId(raw);
+        if (parsed === null) {
+          throw new Error(`Episode "${name}": cannot read the Google Drive link. Use a link like https://drive.google.com/file/d/FILE_ID/view`);
+        }
+        episodes.push({ title: name, driveId: parsed });
+      });
+      if (!episodes.length) throw new Error("A web series needs at least one episode with a Google Drive link.");
+      movie.episodes = episodes;
+      delete movie.driveId;
+    }
 
     if (!movie.rating) delete movie.rating;
     if (!movie.duration) delete movie.duration;

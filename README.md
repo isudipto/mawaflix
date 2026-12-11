@@ -14,7 +14,9 @@ For each movie:
 - `duration`: runtime
 - `description`: short synopsis
 - `poster`: optional public image URL (or a relative path such as `assets/posters/movie-1.jpg`)
-- `driveId`: Google Drive file ID
+- `driveId`: Google Drive file ID (movies only)
+- `type`: `movie` or `series`
+- `episodes`: for a series, a list of `{ title, driveId }` entries. All episodes show inside one card.
 - `featured`: set `true` for the hero movie
 - `colors`: fallback poster colors if no poster is provided
 
@@ -51,11 +53,12 @@ The admin page works with GitHub directly. It needs no server. It reads `movies.
    - Repository permissions → **Contents: Read and write**
    - Nothing else is needed.
 3. Paste the token in the **Access token** field and click **Connect**.
-4. Fill the form. Paste the full Google Drive share link; the file ID is read for you.
-5. Click **Save to GitHub**. Edit and Delete work the same way.
+4. Choose **Movie** or **Web series**. For a series, click **+ Add episode** and paste one Drive link per episode.
+5. Fill the form. Paste the full Google Drive share link; the file ID is read for you.
+6. Click **Save to GitHub**. Edit and Delete work the same way.
 
 Notes:
-- The token stays in your browser (localStorage) for this site. Use **Forget token** on a shared computer, and revoke the token on GitHub if it leaks.
+- The token stays in your browser until the tab closes. Tick **Keep the token after I close the browser** to store it in localStorage. Use **Forget token** on a shared computer, and revoke the token on GitHub if it leaks.
 - Anyone can open the admin page, but without a token they cannot change anything.
 - Every save is one commit, so you can undo a bad change from the repository history.
 - If GitHub reports a conflict, click **Reload from GitHub** and save again.
@@ -96,7 +99,7 @@ Then visit `http://localhost:8000`.
 - `index.html` — page structure
 - `styles.css` — responsive dark theme
 - `movies.js` — editable movie catalogue and Drive IDs
-- `app.js` — search, filters, details and player
+- `app.js` — search, filters, details, episodes and player
 - `admin.html` — admin page that adds Google Drive links through the GitHub API
 - `catalog-tools.js` — shared helpers for reading and writing `movies.js`
 - `server.js` — optional local preview server
