@@ -1,12 +1,20 @@
 package com.mawaflix.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -23,6 +31,14 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 /* MawaFlix app shell: opens the live site in a WebView.
    The app also does full screen: it hides the bars, turns the phone to
@@ -32,7 +48,10 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
 
     private static final String HOME = "https://isudipto.github.io/mawaflix/";
+    private static final String VERSION_URL = HOME + "version.json";
     private WebView web;
+    private long updateDownload;
+    private BroadcastReceiver updateReceiver;
     private FrameLayout root;
     private View customView;
     private WebChromeClient.CustomViewCallback customCallback;
@@ -49,6 +68,148 @@ public class MainActivity extends Activity {
         } catch (Throwable problem) {
             showFallback(root, problem);
         }
+        try {
+            listenForDownload();
+            checkForUpdate();
+        } catch (Throwable ignored) {
+            /* The app still works without the update check. */
+        }
+    }
+
+    /* Read version.json from the site. A newer version gets an install offer. */
+    private void checkForUpdate() {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                HttpURLConnection link = null;
+                try {
+                    link = (HttpURLConnection) new URL(VERSION_URL + "?t=" + System.currentTimeMillis()).openConnection();
+                    link.setConnectTimeout(8000);
+                    link.setReadTimeout(8000);
+                    link.setUseCaches(false);
+                    link.setRequestProperty("Cache-Control", "no-cache");
+                    if (link.getResponseCode() != 200) return;
+                    StringBuilder text = new StringBuilder();
+                    BufferedReader reader = new BufferedReader(new InputStreamReader(link.getInputStream()));
+                    String line;
+                    while ((line = reader.readLine()) != null) text.append(line);
+                    reader.close();
+                    JSONObject info = new JSONObject(text.toString());
+                    final int remote = info.optInt("versionCode", 0);
+                    final String name = info.optString("versionName", "");
+                    final String notes = info.optString("notes", "");
+                    final String file = info.optString("apk", "mawaflix.apk");
+                    int installed = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+                    if (remote <= installed) return;
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            askToUpdate(name, notes, file);
+                        }
+                    });
+                } catch (Throwable ignored) {
+                    /* Offline or a bad file: try again next time. */
+                } finally {
+                    if (link != null) link.disconnect();
+                }
+            }
+        }).start();
+    }
+
+    private void askToUpdate(String versionName, String notes, String file) {
+        if (isFinishing()) return;
+        final String url = file.startsWith("http") ? file : HOME + file;
+        String message = "Version " + versionName + " is ready.";
+        if (notes != null && notes.length() > 0) message += "\n\n" + notes;
+        message += "\n\nThe app installs the new version by itself. Nothing is deleted.";
+        new AlertDialog.Builder(this)
+                .setTitle("Update MawaFlix")
+                .setMessage(message)
+                .setPositiveButton("Update now", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        startUpdateDownload(url);
+                    }
+                })
+                .setNegativeButton("Later", null)
+                .show();
+    }
+
+    private void startUpdateDownload(String url) {
+        try {
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+            request.setTitle("MawaFlix update");
+            request.setDescription("Downloading the new version");
+            request.setMimeType("application/vnd.android.package-archive");
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "mawaflix-update.apk");
+            updateDownload = manager.enqueue(request);
+            Toast.makeText(this, "Downloading the update…", Toast.LENGTH_SHORT).show();
+        } catch (Throwable problem) {
+            openSiteInBrowser();
+        }
+    }
+
+    private void listenForDownload() {
+        updateReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                long done = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+                if (updateDownload == -1 || done != updateDownload) return;
+                long id = updateDownload;
+                updateDownload = -1;
+                installUpdate(id);
+            }
+        };
+        IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateReceiver, filter, Context.RECEIVER_EXPORTED);
+        else registerReceiver(updateReceiver, filter);
+    }
+
+    /* Open the downloaded APK in the phone's package installer. */
+    private void installUpdate(long id) {
+        try {
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            Uri file = manager.getUriForDownloadedFile(id);
+            if (file == null) {
+                Toast.makeText(this, "Open the notification to install the update.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                Toast.makeText(this, "Allow installs for MawaFlix, then tap the update in the notification.", Toast.LENGTH_LONG).show();
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName())));
+                return;
+            }
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(file, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(install);
+        } catch (Throwable problem) {
+            Toast.makeText(this, "Open the notification to install the update.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void openSiteInBrowser() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(HOME)));
+        } catch (Throwable ignored) {
+            /* Nothing else to try. */
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (updateReceiver != null) {
+            try {
+                unregisterReceiver(updateReceiver);
+            } catch (Throwable ignored) {
+                /* Already gone. */
+            }
+            updateReceiver = null;
+        }
+        super.onDestroy();
     }
 
     private WebView buildWebView(FrameLayout parent, Bundle state) {

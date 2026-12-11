@@ -51,16 +51,21 @@ cp "$BUILD/base.apk" "$BUILD/app.apk"
 echo "== align and sign"
 "$BT/zipalign.exe" -f -p 4 "$(W "$BUILD/app.apk")" "$(W "$BUILD/aligned.apk")"
 
-if [ ! -f "$BUILD/mawaflix.keystore" ]; then
+# One key for every build, kept outside the project. A new key would make
+# Android refuse to update the installed app. Do not delete this file.
+KEYSTORE="$HOME/.mawaflix/mawaflix.keystore"
+mkdir -p "$HOME/.mawaflix"
+if [ ! -f "$KEYSTORE" ]; then
+  echo "== new signing key: $KEYSTORE"
   "$JDK/bin/keytool.exe" -genkeypair -v \
-    -keystore "$(W "$BUILD/mawaflix.keystore")" \
+    -keystore "$(W "$KEYSTORE")" \
     -storepass mawaflix -keypass mawaflix \
     -alias mawaflix -keyalg RSA -keysize 2048 -validity 10000 \
     -dname "CN=MawaFlix, O=MawaFlix, C=BD"
 fi
 
 "$BT/apksigner.bat" sign \
-  --ks "$(W "$BUILD/mawaflix.keystore")" \
+  --ks "$(W "$KEYSTORE")" \
   --ks-pass pass:mawaflix --key-pass pass:mawaflix \
   --ks-key-alias mawaflix \
   --out "$(W "$HERE/mawaflix.apk")" \
@@ -68,4 +73,20 @@ fi
 
 "$BT/apksigner.bat" verify --print-certs "$(W "$HERE/mawaflix.apk")" | head -3
 ls -lh "$HERE/mawaflix.apk"
-echo "== APK ready: android/mawaflix.apk"
+
+cp "$HERE/mawaflix.apk" "$HERE/../mawaflix.apk"
+
+# The app reads this file to find a newer version. Commit it with the APK.
+CODE=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' AndroidManifest.xml | head -1)
+NAME=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml | head -1)
+NOTES="${NOTES:-New version of MawaFlix.}"
+cat > "$HERE/../version.json" <<EOF
+{
+  "versionCode": $CODE,
+  "versionName": "$NAME",
+  "apk": "mawaflix.apk",
+  "notes": "$NOTES"
+}
+EOF
+cat "$HERE/../version.json"
+echo "== APK ready: android/mawaflix.apk (copied to mawaflix.apk)"
