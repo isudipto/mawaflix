@@ -27,5 +27,16 @@ window.MOVIES = [
     driveId: "1WY_6m60vy0Lb1uEoimw4tS-tjb77Hb4E",
     featured: false,
     colors: ["#43232e", "#161720"]
+  },
+  {
+    id: "the-guardian",
+    title: "The Guardian",
+    year: 2006,
+    genre: "Action-Adventure Drama",
+    description: "The Guardian is a 2006 American action-adventure drama film directed by Andrew Davis. The film stars Kevin Costner and Ashton Kutcher. The title of the film refers to a legendary figure within the film which protects people lost at sea: \"the Guardian\". The film focuses on the United States Coast Guard and their Aviation Survival Technician program. The Guardian was released by Buena Vista Pictures Distribution on September 29, 2006. The film received mixed to negative reviews from critics and grossed $95 million against a $70 million budget.",
+    poster: "https://upload.wikimedia.org/wikipedia/en/a/a6/The_Guardian_%282006_film%29_promotional_poster.jpg",
+    driveId: "1D_j71UYPPceSdgyhxG4el4E0mcC5j4Vn",
+    featured: false,
+    colors: ["#43232e", "#161720"]
   }
 ];
