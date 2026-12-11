@@ -146,6 +146,12 @@
           <p class="tiny" id="seriesHint" style="margin:6px 0 0">One row per episode. Paste that episode's link. All episodes stay in one card on the site.</p>
         </div>
 
+        <div id="audioBox">
+          <label for="audioRows">Other audio versions (optional)</label>
+          <textarea id="audioRows" rows="3" placeholder="Hindi | https://drive.google.com/file/d/FILE_ID/view"></textarea>
+          <p class="tiny" style="margin:6px 0 0">One language per line: <code>label | link</code>. Use this only when each language is a separate file. A single file with two audio tracks cannot switch inside a browser, so it needs splitting first.</p>
+        </div>
+
         <div class="row">
           <div><label for="year">Year</label><input id="year" inputmode="numeric" placeholder="2025"></div>
           <div><label for="genre">Genre</label><input id="genre" placeholder="Adventure"></div>
@@ -227,7 +233,11 @@ function startAdmin() {
       short: "Direct link"
     }
   };
-  const valueOf = (item, kind) => (item ? item[T.VALUE_KEY[kind || item.source || "drive"]] || "" : "");
+  const valueOf = (item, kind) => {
+    if (!item) return "";
+    return item[T.VALUE_KEY[kind || item.source || "drive"]]
+      || item.driveId || item.youtubeId || item.videoUrl || "";
+  };
 
   const setStatus = (text, kind = "ok") => {
     const el = $("listStatus");
@@ -426,6 +436,7 @@ function startAdmin() {
     const series = $("type").value === "series";
     $("movieDrive").hidden = series;
     $("seriesBox").hidden = !series;
+    $("audioBox").hidden = series;
     if (series && !$("episodeRows").children.length) $("episodeRows").append(epRow());
     $("formTitle").textContent = editingId
       ? `Edit: ${$("title").value || (series ? "web series" : "movie")}`
@@ -475,6 +486,19 @@ function startAdmin() {
     (episodes && episodes.length ? episodes : [{}]).forEach((ep) => box.append(epRow(ep)));
   }
 
+  /* "Label | link" per line, one extra language per line. */
+  function collectAudio() {
+    return $("audioRows").value.split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const cut = line.indexOf("|");
+        return cut === -1
+          ? { label: "", value: line }
+          : { label: line.slice(0, cut).trim(), value: line.slice(cut + 1).trim() };
+      });
+  }
+
   function collectEpisodes() {
     return [...$("episodeRows").querySelectorAll(".ep-row")]
       .map((row) => ({
@@ -499,6 +523,9 @@ function startAdmin() {
     $("poster").value = movie?.poster || "";
     $("colors").value = Array.isArray(movie?.colors) ? movie.colors.join(", ") : "";
     $("featured").checked = Boolean(movie?.featured);
+    $("audioRows").value = (Array.isArray(movie?.audio) ? movie.audio : [])
+      .map((entry) => `${entry.label || ""} | ${valueOf(entry)}`)
+      .join("\n");
     renderEpisodeRows((movie?.episodes || []).map((ep) => ({ title: ep.title, value: valueOf(ep) })));
     $("saveBtn").textContent = movie ? "Save changes to GitHub" : "Save to GitHub";
     syncType();
@@ -554,6 +581,7 @@ function startAdmin() {
       source,
       [T.VALUE_KEY[source]]: $("videoLink").value,
       episodes: collectEpisodes().map((ep) => ({ title: ep.title, source, [T.VALUE_KEY[source]]: ep.value })),
+      audio: collectAudio(),
       year: $("year").value,
       genre: $("genre").value,
       rating: $("rating").value,

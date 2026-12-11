@@ -1,7 +1,7 @@
 (() => {
   const movies = window.MOVIES || [];
   const $ = (id) => document.getElementById(id);
-  const state = { genre: "All", query: "", selected: null, sort: "featured" };
+  const state = { genre: "All", query: "", selected: null, sort: "featured", audio: 0, resume: 0, episode: null, current: null };
   const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({
     "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
   }[c]));
@@ -95,6 +95,8 @@
     const movie = movies.find(m => m.id === id);
     if (!movie) return;
     state.selected = movie;
+    state.audio = 0;
+    state.resume = 0;
     $("detailTitle").textContent = movie.title;
     $("detailLabel").textContent = `${movie.genre.toUpperCase()} · MAWAFLIX COLLECTION`;
     $("detailMeta").innerHTML = `<span>★ ${escapeHTML(movie.rating)}</span><span>${escapeHTML(movie.year)}</span><span>${escapeHTML(movie.duration || "")}</span><span>${escapeHTML(movie.genre)}</span>`;
@@ -129,15 +131,39 @@
     return fileId ? { kind: "drive", value: fileId } : null;
   }
 
+  /* Extra audio versions. Each one is a separate file with one language,
+     because a browser cannot switch the tracks inside one video file. */
+  function audioChoices(movie) {
+    if (!movie || !Array.isArray(movie.audio)) return [];
+    return movie.audio
+      .map((entry) => ({ label: String(entry.label || "").trim(), video: videoOf(entry) }))
+      .filter((entry) => entry.video);
+  }
+
   function openPlayer(movie, episode) {
     if (!movie) return;
     const episodes = episodesOf(movie);
     const part = episode || (episodes.length ? episodes[0] : null);
-    const video = videoOf(part || movie, movie.source);
+    state.episode = part || null;
+    state.current = movie;
+    const choices = episodes.length ? [] : audioChoices(movie);
+    if (state.audio > choices.length) state.audio = 0;
+    const chosen = state.audio > 0 ? choices[state.audio - 1] : null;
+    const resumeAt = state.resume > 0 ? state.resume : 0;
+    const video = chosen ? chosen.video : videoOf(part || movie, movie.source);
     const title = part ? `${movie.title} — ${part.title}` : movie.title;
     $("detailModal").hidden = true;
     $("playerTitle").textContent = title;
     $("playerOpen").hidden = !video;
+
+    /* Audio menu: the original file and one entry per extra language. */
+    $("playerAudioRow").hidden = choices.length === 0;
+    if (choices.length) {
+      const audioMenu = $("playerAudio");
+      audioMenu.innerHTML = `<option value="0">Original audio</option>`
+        + choices.map((choice, index) => `<option value="${index + 1}">${escapeHTML(choice.label || `Audio ${index + 2}`)}</option>`).join("");
+      audioMenu.value = String(state.audio);
+    }
 
     if (!video) {
       const message = movie.type === "series" ? "No episodes added yet." : "No video link added yet.";
@@ -156,6 +182,13 @@
       $("playerOpen").textContent = "Open video";
       $("playerNote").textContent = "Playback comes from the video file's own host. If it does not play, that host may block playing the file in a browser.";
       $("playerFrame").innerHTML = `<video class="player-video" src="${escapeHTML(video.value)}" controls playsinline preload="metadata"></video>`;
+      /* Keep the same moment when the user switches the language. */
+      const direct = $("playerFrame").querySelector("video");
+      if (direct && resumeAt > 0) {
+        direct.addEventListener("loadedmetadata", () => {
+          try { direct.currentTime = resumeAt; } catch (err) { /* start at the beginning */ }
+        }, { once: true });
+      }
     } else {
       const src = `https://drive.google.com/file/d/${encodeURIComponent(video.value)}/preview`;
       $("playerOpen").href = `https://drive.google.com/file/d/${encodeURIComponent(video.value)}/view`;
@@ -166,6 +199,7 @@
 
     $("playerModal").hidden = false;
     document.body.style.overflow = "hidden";
+    state.resume = 0;
   }
 
   function closeModal(id) {
@@ -175,6 +209,8 @@
       if (inFullscreen()) setPlayerFullscreen(false);
       $("playerFrame").innerHTML = `<div class="player-placeholder"><span>▶</span><p>Choose a movie to start watching</p></div>`;
       $("playerOpen").hidden = true;
+      $("playerAudioRow").hidden = true;
+      state.audio = 0;
     }
   }
 
@@ -245,6 +281,19 @@
     if (document.fullscreenElement || !inFullscreen() || appBridge) return;
     setPlayerFullscreen(false);
     lockLandscape(false);
+  });
+
+  /* Switch language: load the other audio file at the same moment. */
+  $("playerAudio").addEventListener("change", (event) => {
+    const movie = state.current;
+    if (!movie) return;
+    const wanted = Number(event.target.value) || 0;
+    const playing = $("playerFrame").querySelector("video");
+    state.resume = playing ? playing.currentTime : 0;
+    state.audio = wanted;
+    const label = wanted > 0 ? (audioChoices(movie)[wanted - 1] || {}).label : "";
+    openPlayer(movie, state.episode);
+    if (label) showToast(`${label} audio`);
   });
 
   $("aboutButton").addEventListener("click", () => showToast("MawaFlix — your personal movie collection."));

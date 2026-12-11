@@ -8,12 +8,13 @@
   const FIELD_ORDER = [
     "id", "title", "type", "source", "year", "genre", "rating", "duration",
     "description", "poster", "driveId", "youtubeId", "videoUrl", "episodes",
-    "featured", "colors"
+    "audio", "featured", "colors"
   ];
 
   const SOURCES = ["drive", "youtube", "link"];
   const VALUE_KEY = { drive: "driveId", youtube: "youtubeId", link: "videoUrl" };
   const EPISODE_KEYS = ["title", "source", "driveId", "youtubeId", "videoUrl"];
+  const AUDIO_KEYS = ["label", "source", "driveId", "youtubeId", "videoUrl"];
 
   /* Read a Drive file ID from a share link, or return "" for empty input and null for bad input. */
   function extractDriveId(input) {
@@ -67,11 +68,22 @@
     return "null";
   }
 
-  function episodeLine(episode) {
-    const parts = EPISODE_KEYS
-      .filter((key) => episode[key] !== undefined && episode[key] !== "")
-      .map((key) => `${key}: ${JSON.stringify(String(episode[key]))}`);
+  function rowLine(item, keys) {
+    const parts = keys
+      .filter((key) => item[key] !== undefined && item[key] !== "")
+      .map((key) => `${key}: ${JSON.stringify(String(item[key]))}`);
     return `      { ${parts.join(", ")} }`;
+  }
+
+  const episodeLine = (episode) => rowLine(episode, EPISODE_KEYS);
+  const audioLine = (audio) => rowLine(audio, AUDIO_KEYS);
+
+  /* Guess where a pasted link comes from: YouTube, Google Drive or a direct file. */
+  function detectVideoSource(input) {
+    const value = String(input || "").trim();
+    if (/youtu\.?be/i.test(value) || /youtube\.com/i.test(value)) return "youtube";
+    if (/drive\.google\.com/i.test(value) || /^[A-Za-z0-9_-]{20,}$/.test(value)) return "drive";
+    return "link";
   }
 
   function serializeMovies(movies) {
@@ -83,6 +95,9 @@
       const lines = keys.map((k) => {
         if (k === "episodes" && Array.isArray(movie[k])) {
           return `    episodes: [\n${movie[k].map(episodeLine).join(",\n")}\n    ]`;
+        }
+        if (k === "audio" && Array.isArray(movie[k])) {
+          return `    audio: [\n${movie[k].map(audioLine).join(",\n")}\n    ]`;
         }
         return `    ${k}: ${formatValue(movie[k])}`;
       });
@@ -188,6 +203,25 @@
       const raw = String(input[valueKey] || "").trim();
       if (raw) movie[valueKey] = readVideoValue(raw, sourceType, "The video");
       else if (current && current[valueKey]) movie[valueKey] = current[valueKey];
+
+      /* Extra audio versions: one separate file per language. A single file
+         with two audio tracks cannot switch inside a browser or Drive. */
+      if (Array.isArray(input.audio)) {
+        const audio = [];
+        input.audio.forEach((entry, index) => {
+          const label = String((entry && entry.label) || "").trim() || `Audio ${index + 2}`;
+          const link = String((entry && entry.value) || "").trim();
+          if (!link) return;
+          const kind = detectVideoSource(link);
+          const item = { label };
+          if (kind !== sourceType) item.source = kind;
+          item[VALUE_KEY[kind]] = readVideoValue(link, kind, `Audio "${label}":`);
+          audio.push(item);
+        });
+        if (audio.length) movie.audio = audio;
+      } else if (current && Array.isArray(current.audio) && current.audio.length) {
+        movie.audio = current.audio;
+      }
     }
 
     if (!movie.rating) delete movie.rating;
@@ -207,6 +241,7 @@
     parseMovies,
     normalizeColors,
     normalizeSource,
+    detectVideoSource,
     readVideoValue,
     normalizeMovie
   };
