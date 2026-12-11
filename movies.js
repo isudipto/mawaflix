@@ -1,9 +1,10 @@
 /*
   MAWAFLIX MOVIE DATA
   Edit this file by hand or with the admin page (admin.html).
-  Each movie needs a title and a driveId.
-  Google Drive file ID: the long ID in a link like
-  https://drive.google.com/file/d/FILE_ID/view
+  Each entry needs a title and one video link.
+  Google Drive: https://drive.google.com/file/d/FILE_ID/view
+  YouTube: https://www.youtube.com/watch?v=VIDEO_ID
+  Direct link: a full https link to a video file.
 */
 window.MOVIES = [
   {
@@ -69,6 +70,19 @@ window.MOVIES = [
     description: "Damsel is a 2024 American dark fantasy film directed by Juan Carlos Fresnadillo and written by Dan Mazeau. Millie Bobby Brown stars as Elodie, a young woman who accepts a marriage proposal only to realize that she is being used to repay a royal family's ancient debts and must now escape while surviving attacks from the dragon lurking in the chasm. The rest of the principal cast consists of Ray Winstone, Nick Robinson, Shohreh Aghdashloo, Angela Bassett, and Robin Wright.",
     poster: "https://upload.wikimedia.org/wikipedia/en/f/f5/Damsel_2024_poster2.jpg",
     driveId: "1EoGILBERuwZBOPNhr9N4tdMYXmp2wYl4",
+    featured: false,
+    colors: ["#43232e", "#161720"]
+  },
+  {
+    id: "transporter-franchise",
+    title: "Transporter (franchise)",
+    type: "movie",
+    source: "youtube",
+    year: 2002,
+    genre: "Action Thriller",
+    description: "Transporter is a French action thriller film franchise, comprising four films released between 2002 and 2015, and a television series. Jason Statham plays Frank Martin in the first three movies, a professional freelance courier driver. Chris Vance portrays Martin in the sequel television series, and Ed Skrein portrays him in the fourth film, a reboot.",
+    poster: "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/The_transporter.svg/330px-The_transporter.svg.png",
+    youtubeId: "JIWARBvn8qU",
     featured: false,
     colors: ["#43232e", "#161720"]
   }
