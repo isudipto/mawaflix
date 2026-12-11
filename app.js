@@ -18,8 +18,8 @@
     "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
   }[c]));
 
-  function posterMarkup(movie) {
-    if (movie.poster) return `<img src="${escapeHTML(movie.poster)}" alt="${escapeHTML(movie.title)} poster" loading="lazy" onerror="this.remove()">`;
+  function posterMarkup(movie, eager) {
+    if (movie.poster) return `<img src="${escapeHTML(movie.poster)}" alt="${escapeHTML(movie.title)} poster" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} onerror="this.remove()">`;
     const colors = movie.colors || ["#49313a", "#151720"];
     return `<div class="poster-fallback" style="--poster-a:${escapeHTML(colors[0])};--poster-b:${escapeHTML(colors[1])}">
       <span class="poster-brand">MAWAFLIX ORIGINALS</span>
@@ -28,9 +28,9 @@
     </div>`;
   }
 
-  function cardMarkup(movie) {
+  function cardMarkup(movie, index = 0) {
     return `<article class="movie-card" data-id="${escapeHTML(movie.id)}" tabindex="0" role="button" aria-label="View ${escapeHTML(movie.title)}">
-      <div class="poster">${posterMarkup(movie)}${movie.featured ? '<span class="card-badge">FEATURED</span>' : ""}</div>
+      <div class="poster">${posterMarkup(movie, index === 0)}${movie.featured ? '<span class="card-badge">FEATURED</span>' : ""}</div>
       <div class="card-info"><h3 class="card-title">${escapeHTML(movie.title)}</h3>
       <div class="card-sub"><span>${escapeHTML(movie.genre)} · ${escapeHTML(movie.year)}</span><span>★ ${escapeHTML(movie.rating)}</span></div></div>
     </article>`;
@@ -49,6 +49,11 @@
     $("movieGrid").innerHTML = filtered.map(cardMarkup).join("");
     $("resultCount").textContent = `${filtered.length} ${filtered.length === 1 ? "movie" : "movies"}`;
     $("emptyState").hidden = filtered.length !== 0;
+    const noMoviesYet = movies.length === 0;
+    $("emptyTitle").textContent = noMoviesYet ? "No movies yet" : "No movies found";
+    $("emptyText").textContent = noMoviesYet
+      ? "Add your first movie from the admin page."
+      : "Try another title or choose a different genre.";
   }
 
   function renderContinue() {
@@ -154,6 +159,7 @@
     $("hero").style.backgroundSize = "cover";
     $("hero").style.backgroundPosition = "center";
   }
+  $("heroCount").textContent = String(Math.max(movies.length, 1)).padStart(2, "0");
   renderGenres();
   renderMovies();
   renderContinue();

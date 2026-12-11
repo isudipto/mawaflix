@@ -43,7 +43,7 @@
           <button class="btn btn-ghost" id="heroDetails"><span>ⓘ</span> More info</button>
         </div>
       </div>
-      <div class="hero-pagination"><span class="pagination-line"></span><span>01 / <b>06</b></span></div>
+      <div class="hero-pagination"><span class="pagination-line"></span><span>01 / <b id="heroCount">01</b></span></div>
     </section>
 
     <section class="content-section" id="continueSection" hidden>
@@ -58,7 +58,7 @@
       </div>
       <div class="genre-bar" id="genreBar" aria-label="Filter by genre"></div>
       <div class="movie-grid" id="movieGrid"></div>
-      <div class="empty-state" id="emptyState" hidden><span>⌕</span><h3>No movies found</h3><p>Try another title or choose a different genre.</p></div>
+      <div class="empty-state" id="emptyState" hidden><span>⌕</span><h3 id="emptyTitle">No movies found</h3><p id="emptyText">Try another title or choose a different genre.</p></div>
     </section>
   </main>
 
