@@ -41,28 +41,28 @@ The player uses Google's preview embed:
 
 Google Drive is not a dedicated video CDN. Google may impose playback limits, and large files or repeated viewing can fail. Test each file with your intended viewers. Do not use this setup to distribute copyrighted movies without permission.
 
-## 2. Add movies from the admin page
+## 2. Add movies with the admin page
 
-The site stays static on GitHub Pages. A small backend runs on your own computer and changes `movies.js` for you. It uses only Node built-in modules, so you do not install anything.
+The admin page works with GitHub directly. It needs no server. It reads `movies.js` from the repository, and each save makes one commit. GitHub Pages then updates the live site in about 30-60 seconds.
 
-1. Install Node.js 18 or newer if you do not have it.
-2. Open a terminal in this folder and run:
-
-   ```bash
-   npm start
-   ```
-
-3. Open `http://127.0.0.1:5050/admin` in your browser.
+1. Open `https://YOUR-USERNAME.github.io/mawaflix/admin.html` (or `admin.html` on your computer).
+2. Create a fine-grained token at <https://github.com/settings/personal-access-tokens/new>:
+   - Repository access: **Only select repositories** → `mawaflix`
+   - Repository permissions → **Contents: Read and write**
+   - Nothing else is needed.
+3. Paste the token in the **Access token** field and click **Connect**.
 4. Fill the form. Paste the full Google Drive share link; the file ID is read for you.
-5. Click **Save movie**.
-6. Click **Publish to GitHub**. The push goes to `main`, and the live site updates in about 30-60 seconds.
+5. Click **Save to GitHub**. Edit and Delete work the same way.
 
 Notes:
-- The server listens only on `127.0.0.1`, so other computers cannot reach it. Stop it with `Ctrl+C`.
-- Before every change, a copy of the old `movies.js` is saved in `.mawaflix-backups/` (last 20 copies, not sent to GitHub).
-- Publish needs git push access. `gh auth setup-git` sets this up if a push fails.
-- `admin.html` is only useful on your computer. It has no effect on the public site.
-- API routes: `GET/POST /api/movies`, `PUT/DELETE /api/movies/:id`, `POST /api/publish`, `GET /api/status`.
+- The token stays in your browser (localStorage) for this site. Use **Forget token** on a shared computer, and revoke the token on GitHub if it leaks.
+- Anyone can open the admin page, but without a token they cannot change anything.
+- Every save is one commit, so you can undo a bad change from the repository history.
+- If GitHub reports a conflict, click **Reload from GitHub** and save again.
+
+### Optional: preview before you publish
+
+`npm start` serves the site and the admin page on `http://127.0.0.1:5050` for a local preview. It changes no files. Node.js 18 or newer is needed.
 
 ## 3. Test locally
 
@@ -98,6 +98,7 @@ Then visit `http://localhost:8000`.
 - `styles.css` — responsive dark theme
 - `movies.js` — editable movie catalogue and Drive IDs
 - `app.js` — search, filters, details, player and Continue Watching
-- `server.js` — local admin backend that writes `movies.js` and publishes to GitHub
-- `admin.html` — local admin page for adding Google Drive links
-- `package.json` — `npm start` script for the backend
+- `admin.html` — admin page that adds Google Drive links through the GitHub API
+- `catalog-tools.js` — shared helpers for reading and writing `movies.js`
+- `server.js` — optional local preview server
+- `package.json` — `npm start` script for the preview server

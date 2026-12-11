@@ -9,7 +9,7 @@
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,"Segoe UI",Arial,sans-serif}
   header{display:flex;align-items:center;gap:14px;padding:18px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-  .brand{display:inline-flex;align-items:center;gap:2px;font-weight:800;font-size:21px;letter-spacing:-1px}
+  .brand{display:inline-flex;align-items:center;gap:2px;font-weight:800;font-size:21px;letter-spacing:-1px;color:#fff;text-decoration:none}
   .brand b{display:grid;place-items:center;width:26px;height:26px;margin-right:5px;border-radius:7px;background:var(--red);font-size:16px}
   .brand i{color:var(--red);font-style:normal}
   .badge{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:3px 9px;border-radius:99px}
@@ -18,14 +18,15 @@
   main{display:grid;grid-template-columns:minmax(320px,420px) 1fr;gap:24px;padding:24px;align-items:start}
   @media(max-width:900px){main{grid-template-columns:1fr}}
   section{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:20px}
+  section + section{margin-top:0}
   h2{margin:0 0 4px;font-size:17px}
   p.hint{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.5}
   label{display:block;font-size:12px;color:var(--muted);margin:12px 0 5px}
-  input,textarea,select{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:9px 11px;font:inherit;font-size:14px;outline:none}
+  input,textarea{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:9px 11px;font:inherit;font-size:14px;outline:none}
   input:focus,textarea:focus{border-color:#ff354055}
   textarea{resize:vertical;min-height:70px}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .check{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px;color:var(--text)}
+  .check{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px}
   .check input{width:16px;height:16px}
   button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 16px;font-size:13px;font-weight:600}
   button.primary{background:var(--red);border-color:var(--red)}
@@ -36,80 +37,112 @@
   td{padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}
   .drive-ok{color:#5ddb8f}
   .drive-no{color:#ff8a90}
-  .tiny{font-size:11px;color:var(--muted);word-break:break-all}
+  .tiny{font-size:11px;color:var(--muted);word-break:break-all;line-height:1.5}
   .link-btn{background:none;border:0;color:#ff8a90;padding:0;font-size:12px;text-decoration:underline}
   .link-btn.edit{color:#8ecbff}
   #log{margin-top:12px;font-size:13px;line-height:1.5;min-height:20px;white-space:pre-wrap}
   .ok{color:#5ddb8f}.err{color:#ff8a90}
+  .warn{background:#2a1416;border:1px solid #6b2a2e;border-radius:9px;padding:12px;font-size:12px;color:#ffc3c6;line-height:1.55;margin-top:12px}
+  code{background:#00000055;padding:1px 4px;border-radius:4px;font-size:12px}
 </style>
 </head>
 <body>
 <header>
-  <span class="brand"><b>M</b>Mawa<i>Flix</i></span>
-  <span class="badge">Local admin</span>
+  <a class="brand" href="index.html"><b>M</b>Mawa<i>Flix</i></a>
+  <span class="badge">GitHub admin</span>
   <span class="grow"></span>
-  <span class="badge" id="gitInfo">Reading git status…</span>
+  <span class="badge" id="repoLabel">not connected</span>
 </header>
 
 <main>
-  <section>
-    <h2 id="formTitle">Add a movie</h2>
-    <p class="hint">Paste the Google Drive share link. The ID is read automatically. Set the Drive file to “Anyone with the link” so the video plays for visitors.</p>
-
-    <form id="movieForm">
-      <label for="title">Title *</label>
-      <input id="title" name="title" required placeholder="The Last Horizon">
-
-      <label for="driveLink">Google Drive link or file ID *</label>
-      <input id="driveLink" name="driveLink" placeholder="https://drive.google.com/file/d/FILE_ID/view">
-      <p class="tiny" id="driveHint">Accepted: /file/d/ID/view, ?id=ID, open?id=ID, or the plain ID.</p>
+  <div>
+    <section>
+      <h2>GitHub connection</h2>
+      <p class="hint">Changes are saved straight to your repository. GitHub Pages then updates the live site.</p>
 
       <div class="row">
-        <div><label for="year">Year</label><input id="year" name="year" inputmode="numeric" placeholder="2025"></div>
-        <div><label for="genre">Genre</label><input id="genre" name="genre" placeholder="Adventure"></div>
+        <div><label for="owner">GitHub user</label><input id="owner" placeholder="isudipto"></div>
+        <div><label for="repo">Repository</label><input id="repo" placeholder="mawaflix"></div>
       </div>
-      <div class="row">
-        <div><label for="rating">Rating</label><input id="rating" name="rating" placeholder="8.4"></div>
-        <div><label for="duration">Duration</label><input id="duration" name="duration" placeholder="2h 08m"></div>
-      </div>
-
-      <label for="description">Description</label>
-      <textarea id="description" name="description" placeholder="Short synopsis"></textarea>
-
-      <label for="poster">Poster image URL (optional)</label>
-      <input id="poster" name="poster" placeholder="https://… or assets/posters/movie-1.jpg">
-
-      <label for="colors">Fallback poster colors (optional)</label>
-      <input id="colors" name="colors" placeholder="#783e45, #171923">
-
-      <div class="check"><input id="featured" name="featured" type="checkbox"> <label for="featured" style="margin:0">Show in the hero (featured movie)</label></div>
-
+      <label for="branch">Branch</label>
+      <input id="branch" placeholder="main">
+      <label for="token">Access token</label>
+      <input id="token" type="password" autocomplete="off" placeholder="github_pat_… or ghp_…">
       <div class="actions">
-        <button class="primary" type="submit" id="saveBtn">Save movie</button>
-        <button type="button" id="resetBtn">Clear form</button>
+        <button class="primary" type="button" id="connectBtn">Connect</button>
+        <button type="button" id="forgetBtn">Forget token</button>
       </div>
-    </form>
-    <div id="log" role="status" aria-live="polite"></div>
-  </section>
+      <div class="warn">
+        Create a fine-grained token: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>.
+        Choose <b>Only select repositories → mawaflix</b>, then <b>Repository permissions → Contents → Read and write</b>. Nothing else is needed.
+        The token is kept in this browser only. Do not use this page on a shared computer.
+      </div>
+      <div id="log" role="status" aria-live="polite"></div>
+    </section>
+
+    <section style="margin-top:24px">
+      <h2 id="formTitle">Add a movie</h2>
+      <p class="hint">Paste the Google Drive share link. The file ID is read for you. Set the Drive file to “Anyone with the link”.</p>
+
+      <form id="movieForm">
+        <label for="title">Title *</label>
+        <input id="title" required placeholder="The Last Horizon">
+
+        <label for="driveLink">Google Drive link or file ID</label>
+        <input id="driveLink" placeholder="https://drive.google.com/file/d/FILE_ID/view">
+        <p class="tiny" id="driveHint">Accepted: /file/d/ID/view, ?id=ID, open?id=ID, or the plain ID.</p>
+
+        <div class="row">
+          <div><label for="year">Year</label><input id="year" inputmode="numeric" placeholder="2025"></div>
+          <div><label for="genre">Genre</label><input id="genre" placeholder="Adventure"></div>
+        </div>
+        <div class="row">
+          <div><label for="rating">Rating</label><input id="rating" placeholder="8.4"></div>
+          <div><label for="duration">Duration</label><input id="duration" placeholder="2h 08m"></div>
+        </div>
+
+        <label for="description">Description</label>
+        <textarea id="description" placeholder="Short synopsis"></textarea>
+
+        <label for="poster">Poster image URL (optional)</label>
+        <input id="poster" placeholder="https://…">
+
+        <label for="colors">Fallback poster colors (optional)</label>
+        <input id="colors" placeholder="#783e45, #171923">
+
+        <div class="check"><input id="featured" type="checkbox"> <label for="featured" style="margin:0">Show in the hero (featured movie)</label></div>
+
+        <div class="actions">
+          <button class="primary" type="submit" id="saveBtn">Save to GitHub</button>
+          <button type="button" id="resetBtn">Clear form</button>
+        </div>
+      </form>
+    </section>
+  </div>
 
   <section>
     <h2>Movies</h2>
-    <p class="hint">Green means a Drive link is set. Click Edit to change a movie. After changes, click Publish to put them on the live site.</p>
+    <p class="hint">Green means a Drive link is set. Each save makes one commit on GitHub.</p>
     <div class="actions" style="margin:0 0 16px">
-      <button class="primary" id="publishBtn">Publish to GitHub</button>
-      <button id="refreshBtn">Refresh</button>
+      <button id="refreshBtn">Reload from GitHub</button>
+      <a href="index.html" class="badge" style="text-decoration:none;padding:10px 14px">Open site</a>
     </div>
     <table>
       <thead><tr><th>Movie</th><th>Genre</th><th>Drive</th><th></th></tr></thead>
-      <tbody id="rows"><tr><td colspan="4" class="tiny">Loading…</td></tr></tbody>
+      <tbody id="rows"><tr><td colspan="4" class="tiny">Connect to GitHub to load movies.</td></tr></tbody>
     </table>
   </section>
 </main>
 
+<script src="catalog-tools.js"></script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const form = $("movieForm");
+  const T = window.CatalogTools;
+  const STORE_KEY = "mawaflix-admin-v1";
+  const FILE = "movies.js";
+  let settings = { owner: "", repo: "", branch: "main", token: "" };
+  let sha = null;
   let movies = [];
   let editingId = null;
 
@@ -119,22 +152,103 @@
     el.textContent = text;
   };
 
-  const api = async (url, options = {}) => {
-    const res = await fetch(url, {
-      headers: { "content-type": "application/json" },
-      ...options
+  const saveSettings = () => localStorage.setItem(STORE_KEY, JSON.stringify(settings));
+  const hasToken = () => Boolean(settings.token && settings.owner && settings.repo);
+
+  function loadSettings() {
+    let stored = {};
+    try { stored = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch { stored = {}; }
+    const host = location.hostname;
+    const pathRepo = location.pathname.split("/").filter(Boolean)[0] || "mawaflix";
+    const guessOwner = host.endsWith(".github.io") ? host.split(".")[0] : "";
+    settings = {
+      owner: stored.owner || guessOwner || "isudipto",
+      repo: stored.repo || pathRepo,
+      branch: stored.branch || "main",
+      token: stored.token || ""
+    };
+    $("owner").value = settings.owner;
+    $("repo").value = settings.repo;
+    $("branch").value = settings.branch;
+    $("token").value = settings.token;
+    renderRepo();
+  }
+
+  function renderRepo() {
+    $("repoLabel").textContent = settings.owner && settings.repo
+      ? `${settings.owner}/${settings.repo} @ ${settings.branch}${settings.token ? "" : " · no token"}`
+      : "not connected";
+  }
+
+  const textToBase64 = (text) => {
+    const bytes = new TextEncoder().encode(text);
+    let bin = "";
+    bytes.forEach((b) => { bin += String.fromCharCode(b); });
+    return btoa(bin);
+  };
+  const base64ToText = (value) => {
+    const bin = atob(String(value || "").replace(/\s/g, ""));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  };
+
+  async function gh(url, options = {}) {
+    const res = await fetch(`https://api.github.com/${url}`, {
+      ...options,
+      headers: {
+        accept: "application/vnd.github+json",
+        authorization: `Bearer ${settings.token}`,
+        "x-github-api-version": "2022-11-28",
+        "content-type": "application/json",
+        ...(options.headers || {})
+      }
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    if (!res.ok) {
+      if (res.status === 401) throw new Error("Token is not valid. Connect again with a new token.");
+      if (res.status === 403) throw new Error("GitHub refused the token. Check that Contents is set to Read and write for this repository.");
+      if (res.status === 404) throw new Error(`Cannot find ${settings.owner}/${settings.repo} or ${FILE}. Check the user, repository and branch.`);
+      if (res.status === 409) throw new Error("The file changed on GitHub. Click Reload from GitHub, then try again.");
+      throw new Error(data.message || `GitHub error (${res.status})`);
+    }
     return data;
-  };
+  }
 
-  const renderGit = (git = {}) => {
-    if (git.error) { $("gitInfo").textContent = "git: " + git.error; return; }
-    $("gitInfo").textContent = `${git.branch} · ${git.lastCommit}${git.unpublished ? " · unpublished changes" : " · published"}`;
-  };
+  async function loadCatalog() {
+    if (!hasToken()) {
+      $("rows").innerHTML = '<tr><td colspan="4" class="tiny">Connect to GitHub to load movies.</td></tr>';
+      return false;
+    }
+    log("Loading movies.js from GitHub…", "ok");
+    const data = await gh(`repos/${settings.owner}/${settings.repo}/contents/${FILE}?ref=${encodeURIComponent(settings.branch)}`);
+    sha = data.sha;
+    movies = T.parseMovies(base64ToText(data.content));
+    renderRows();
+    log(`Loaded ${movies.length} ${movies.length === 1 ? "movie" : "movies"} from ${settings.owner}/${settings.repo}.`);
+    return true;
+  }
 
-  const renderRows = () => {
+  async function commitCatalog(message) {
+    const content = T.serializeMovies(movies);
+    const data = await gh(`repos/${settings.owner}/${settings.repo}/contents/${FILE}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        message,
+        content: textToBase64(content),
+        sha,
+        branch: settings.branch
+      })
+    });
+    sha = data.content.sha;
+    const commit = data.commit?.sha?.slice(0, 7) || "";
+    log(`Saved. Commit ${commit} on ${settings.branch}.\nThe live site updates in about 30-60 seconds.`);
+  }
+
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  }
+
+  function renderRows() {
     const rows = $("rows");
     if (!movies.length) {
       rows.innerHTML = '<tr><td colspan="4" class="tiny">No movies yet. Add the first one.</td></tr>';
@@ -148,25 +262,10 @@
           ? `<span class="drive-ok">set</span><div class="tiny">${escapeHTML(m.driveId)}</div>`
           : '<span class="drive-no">missing</span>'}</td>
         <td>
-          <button class="link-btn edit" data-edit="${escapeHTML(m.id)}">Edit</button>
-          <button class="link-btn" data-delete="${escapeHTML(m.id)}">Delete</button>
+          <button class="link-btn edit" type="button" data-edit="${escapeHTML(m.id)}">Edit</button>
+          <button class="link-btn" type="button" data-delete="${escapeHTML(m.id)}">Delete</button>
         </td>
       </tr>`).join("");
-  };
-
-  function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-  }
-
-  async function load() {
-    try {
-      const data = await api("api/movies");
-      movies = data.movies;
-      renderRows();
-      renderGit(data.git);
-    } catch (error) {
-      log("Cannot load movies: " + error.message, "err");
-    }
   }
 
   function fillForm(movie) {
@@ -182,12 +281,43 @@
     $("poster").value = movie?.poster || "";
     $("colors").value = Array.isArray(movie?.colors) ? movie.colors.join(", ") : "";
     $("featured").checked = Boolean(movie?.featured);
-    $("saveBtn").textContent = movie ? "Save changes" : "Save movie";
-    if (movie) window.scrollTo({ top: 0, behavior: "smooth" });
+    $("saveBtn").textContent = movie ? "Save changes to GitHub" : "Save to GitHub";
   }
 
-  form.addEventListener("submit", async (event) => {
+  $("connectBtn").addEventListener("click", async () => {
+    settings = {
+      owner: $("owner").value.trim(),
+      repo: $("repo").value.trim(),
+      branch: $("branch").value.trim() || "main",
+      token: $("token").value.trim()
+    };
+    saveSettings();
+    renderRepo();
+    if (!hasToken()) return log("Enter the GitHub user, repository and token.", "err");
+    $("connectBtn").disabled = true;
+    try {
+      await loadCatalog();
+    } catch (error) {
+      log(error.message, "err");
+    } finally {
+      $("connectBtn").disabled = false;
+    }
+  });
+
+  $("forgetBtn").addEventListener("click", () => {
+    settings.token = "";
+    $("token").value = "";
+    localStorage.removeItem(STORE_KEY);
+    sha = null;
+    movies = [];
+    renderRows();
+    renderRepo();
+    log("Token removed from this browser.");
+  });
+
+  $("movieForm").addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (!hasToken()) return log("Connect to GitHub first.", "err");
     const payload = {
       title: $("title").value,
       driveId: $("driveLink").value,
@@ -200,19 +330,30 @@
       colors: $("colors").value,
       featured: $("featured").checked
     };
+
     $("saveBtn").disabled = true;
     try {
-      const data = editingId
-        ? await api(`api/movies/${encodeURIComponent(editingId)}`, { method: "PUT", body: JSON.stringify(payload) })
-        : await api("api/movies", { method: "POST", body: JSON.stringify(payload) });
-      movies = data.movies;
+      const current = editingId ? movies.find((m) => m.id === editingId) : null;
+      const movie = T.normalizeMovie(payload, movies, current);
+      const next = movies.slice();
+      if (current) {
+        const index = next.findIndex((m) => m.id === current.id);
+        if (movie.featured) next.forEach((m) => { m.featured = false; });
+        next[index] = movie;
+        movies = next;
+        await commitCatalog(`Update movie: ${movie.title}`);
+      } else {
+        if (movie.featured) next.forEach((m) => { m.featured = false; });
+        next.push(movie);
+        movies = next;
+        await commitCatalog(`Add movie: ${movie.title}`);
+      }
       renderRows();
-      renderGit(data.git);
-      log(editingId ? "Saved. Click Publish to update the live site." : "Movie added. Click Publish to update the live site.");
+      $("movieForm").reset();
       fillForm(null);
-      form.reset();
     } catch (error) {
       log(error.message, "err");
+      try { await loadCatalog(); } catch { /* keep the current list */ }
     } finally {
       $("saveBtn").disabled = false;
     }
@@ -222,47 +363,40 @@
     const editId = event.target.closest("[data-edit]")?.dataset.edit;
     if (editId) {
       fillForm(movies.find((m) => m.id === editId));
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     const deleteId = event.target.closest("[data-delete]")?.dataset.delete;
-    if (deleteId) {
-      const movie = movies.find((m) => m.id === deleteId);
-      if (!confirm(`Delete "${movie?.title}" from movies.js?`)) return;
-      try {
-        const data = await api(`api/movies/${encodeURIComponent(deleteId)}`, { method: "DELETE" });
-        movies = data.movies;
-        renderRows();
-        renderGit(data.git);
-        log("Deleted. Click Publish to update the live site.");
-      } catch (error) {
-        log(error.message, "err");
-      }
-    }
-  });
-
-  $("publishBtn").addEventListener("click", async () => {
-    $("publishBtn").disabled = true;
-    log("Publishing…");
+    if (!deleteId) return;
+    const movie = movies.find((m) => m.id === deleteId);
+    if (!confirm(`Delete "${movie?.title}" from movies.js?`)) return;
     try {
-      const data = await api("api/publish", { method: "POST", body: JSON.stringify({ message: "Update MawaFlix movie catalogue" }) });
-      renderGit(data.git);
-      log(data.message + (data.commit ? `\n${data.commit}` : ""), data.pushed ? "ok" : "err");
+      movies = movies.filter((m) => m.id !== deleteId);
+      renderRows();
+      await commitCatalog(`Delete movie: ${movie?.title || deleteId}`);
     } catch (error) {
-      log("Publish failed: " + error.message, "err");
-    } finally {
-      $("publishBtn").disabled = false;
+      log(error.message, "err");
+      try { await loadCatalog(); } catch { /* keep the current list */ }
     }
   });
 
-  $("resetBtn").addEventListener("click", () => { form.reset(); fillForm(null); log(""); });
-  $("refreshBtn").addEventListener("click", load);
-  $("driveLink").addEventListener("input", (event) => {
-    const match = event.target.value.match(/\/(?:file\/)?d\/([A-Za-z0-9_-]{10,})|[?&]id=([A-Za-z0-9_-]{10,})/);
-    const id = match ? (match[1] || match[2]) : "";
-    $("driveHint").textContent = id ? `File ID: ${id}` : "Accepted: /file/d/ID/view, ?id=ID, open?id=ID, or the plain ID.";
+  $("refreshBtn").addEventListener("click", async () => {
+    try { await loadCatalog(); } catch (error) { log(error.message, "err"); }
   });
 
-  load();
+  $("resetBtn").addEventListener("click", () => { $("movieForm").reset(); fillForm(null); });
+
+  $("driveLink").addEventListener("input", (event) => {
+    const id = T.extractDriveId(event.target.value);
+    $("driveHint").textContent = id === null
+      ? "Cannot read this link. Use the form /file/d/ID/view or paste the plain file ID."
+      : id
+        ? `File ID: ${id}`
+        : "Accepted: /file/d/ID/view, ?id=ID, open?id=ID, or the plain ID.";
+  });
+
+  loadSettings();
+  if (hasToken()) loadCatalog().catch((error) => log(error.message, "err"));
 })();
 </script>
 </body>
