@@ -97,6 +97,8 @@
     const fileId = driveFileId(part ? part.driveId : movie.driveId);
     $("detailModal").hidden = true;
     $("playerTitle").textContent = part ? `${movie.title} — ${part.title}` : movie.title;
+    $("playerOpen").hidden = !fileId;
+    if (fileId) $("playerOpen").href = `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/view`;
     if (!fileId) {
       const message = movie.type === "series" ? "No episodes added yet." : "Google Drive video ID not added yet.";
       $("playerFrame").innerHTML = `<div class="player-placeholder"><span>▶</span><p>${message}</p></div>`;
@@ -112,7 +114,10 @@
   function closeModal(id) {
     $(id).hidden = true;
     if ($("detailModal").hidden && $("playerModal").hidden) document.body.style.overflow = "";
-    if (id === "playerModal") $("playerFrame").innerHTML = `<div class="player-placeholder"><span>▶</span><p>Choose a movie to start watching</p></div>`;
+    if (id === "playerModal") {
+      $("playerFrame").innerHTML = `<div class="player-placeholder"><span>▶</span><p>Choose a movie to start watching</p></div>`;
+      $("playerOpen").hidden = true;
+    }
   }
 
   let toastTimer;

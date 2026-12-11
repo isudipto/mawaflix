@@ -16,3 +16,13 @@
 .ep-go{color:var(--red2);font-size:11px}
 .card-badge.series{background:#0d0f15e6;border:1px solid #ffffff3d}
 @media(max-width:700px){.detail-episodes{max-height:190px}}
+.player-open{color:#d6d8e0;text-decoration:none;font-size:11px;border:1px solid #ffffff2e;border-radius:6px;padding:6px 10px;white-space:nowrap}
+.player-open:hover{border-color:#ffffff55;color:#fff}
+.player-top-actions{display:flex;align-items:center;gap:10px}
+@media(max-width:700px){
+  .player-backdrop{padding:0;place-items:stretch}
+  .player-modal{width:100%;height:100%;max-height:100%;border:0;border-radius:0;display:flex;flex-direction:column;overflow:hidden;padding:0}
+  .player-top{flex:0 0 auto;padding:0 14px}
+  .player-frame{flex:1 1 auto;aspect-ratio:auto;min-height:0}
+  .player-note{flex:0 0 auto;margin:10px 14px 12px}
+}
