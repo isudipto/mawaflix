@@ -115,7 +115,7 @@
       $("playerFrame").innerHTML = `<div class="player-placeholder"><span>▶</span><p>${message}</p></div>`;
       showToast(message);
     } else if (video.kind === "youtube") {
-      const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.value)}?rel=0&playsinline=1`;
+      const src = `https://www.youtube.com/embed/${encodeURIComponent(video.value)}?rel=0&playsinline=1`;
       $("playerOpen").href = `https://www.youtube.com/watch?v=${encodeURIComponent(video.value)}`;
       $("playerOpen").textContent = "Open on YouTube";
       /* YouTube needs the page address as referrer. Without it YouTube blocks
