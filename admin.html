@@ -76,7 +76,8 @@
       <div class="warn">
         Create a fine-grained token: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>.
         Choose <b>Only select repositories → mawaflix</b>, then <b>Repository permissions → Contents → Read and write</b>. Nothing else is needed.
-        The token is kept in this browser only. Do not use this page on a shared computer.
+        If a save fails with 403, open <a href="https://github.com/settings/tokens?type=beta" target="_blank" rel="noopener">your tokens</a> → the token → <b>Edit</b>, change Contents to <b>Read and write</b>, and click <b>Save</b>. The token value does not change; click <b>Connect</b> again here.
+        A classic token with the <b>repo</b> scope works too. The token is kept in this browser only. Do not use this page on a shared computer.
       </div>
       <div id="log" role="status" aria-live="polite"></div>
     </section>
@@ -220,7 +221,13 @@
       const detail = raw ? `\nGitHub said ${res.status}: ${raw}` : `\nGitHub said ${res.status}.`;
       if (res.status === 401) throw new Error("Token is not valid. Connect again with a new token." + detail);
       if (/sha/i.test(raw)) throw new Error("The saved file is out of date. Click Reload from GitHub, then try again." + detail);
-      if (res.status === 403 || res.status === 422) throw new Error("GitHub refused the write. Set Repository permissions → Contents → Read and write on the token, then connect again." + detail);
+      if (res.status === 403 || res.status === 422) throw new Error(
+        "GitHub refused the write. The token has no write permission.\n" +
+        "Fix: open https://github.com/settings/tokens?type=beta → your token → Edit.\n" +
+        "1. Repository access: Only select repositories → mawaflix\n" +
+        "2. Permissions → Repository permissions → Contents → Read and write\n" +
+        "3. Save the token, then click Connect here again. A new token value is not needed." + detail
+      );
       if (res.status === 404) throw new Error(`Cannot find ${settings.owner}/${settings.repo} or ${FILE}. Check the user, repository and branch.` + detail);
       if (res.status === 409) throw new Error("The file changed on GitHub. Click Reload from GitHub, then try again." + detail);
       throw new Error("GitHub request failed." + detail);
@@ -245,8 +252,8 @@
   /* Check that the token can write to this repository. */
   async function checkWriteAccess() {
     const repo = await gh(`repos/${settings.owner}/${settings.repo}`);
-    if (repo.permissions && repo.permissions.push === false) {
-      throw new Error("This token can only read. Open the token settings, set Contents to Read and write, then connect again.");
+    if (repo.permissions && repo.permissions.push !== true) {
+      log("Warning: this token looks read-only. Saving will fail.\nOpen https://github.com/settings/tokens?type=beta → your token → Edit, set Contents to Read and write, then click Connect again.", "err");
     }
     return true;
   }
