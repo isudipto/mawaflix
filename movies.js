@@ -1,5 +1,5 @@
 /*
-  CINEFLIX MOVIE DATA
+  MAWAFLIX MOVIE DATA
   Replace the sample entries with movies you own or are authorized to share.
   Google Drive file ID: the long ID in a link like
   https://drive.google.com/file/d/FILE_ID/view

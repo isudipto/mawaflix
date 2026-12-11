@@ -22,7 +22,7 @@
     if (movie.poster) return `<img src="${escapeHTML(movie.poster)}" alt="${escapeHTML(movie.title)} poster" loading="lazy" onerror="this.remove()">`;
     const colors = movie.colors || ["#49313a", "#151720"];
     return `<div class="poster-fallback" style="--poster-a:${escapeHTML(colors[0])};--poster-b:${escapeHTML(colors[1])}">
-      <span class="poster-brand">CINEFLIX ORIGINALS</span>
+      <span class="poster-brand">MAWAFLIX ORIGINALS</span>
       <span class="poster-title">${escapeHTML(movie.title)}</span>
       <span class="poster-year">${escapeHTML(movie.year)}</span>
     </div>`;
@@ -63,7 +63,7 @@
     if (!movie) return;
     state.selected = movie;
     $("detailTitle").textContent = movie.title;
-    $("detailLabel").textContent = `${movie.genre.toUpperCase()} · CINEFLIX COLLECTION`;
+    $("detailLabel").textContent = `${movie.genre.toUpperCase()} · MAWAFLIX COLLECTION`;
     $("detailMeta").innerHTML = `<span>★ ${escapeHTML(movie.rating)}</span><span>${escapeHTML(movie.year)}</span><span>${escapeHTML(movie.duration || "")}</span><span>${escapeHTML(movie.genre)}</span>`;
     $("detailDescription").textContent = movie.description || "No description added yet.";
     $("detailArt").innerHTML = movie.poster ? `<img src="${escapeHTML(movie.poster)}" alt="">` : "";
