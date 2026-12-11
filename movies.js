@@ -85,5 +85,18 @@ window.MOVIES = [
     youtubeId: "JIWARBvn8qU",
     featured: false,
     colors: ["#43232e", "#161720"]
+  },
+  {
+    id: "along-with-the-gods-the-two-worlds",
+    title: "Along with the Gods: The Two Worlds",
+    type: "movie",
+    source: "drive",
+    year: 2017,
+    genre: "Korean Fantasy Action",
+    description: "Along with the Gods: The Two Worlds is a 2017 South Korean fantasy action film directed by Kim Yong-hwa and based on the webtoon series by Joo Ho-min, Along with the Gods, which was inspired by the Korean Joseon dynasty Buddhist paintings and early Buddhist texts of the Ten Kings of Hell. It stars Ha Jung-woo, Cha Tae-hyun, Ju Ji-hoon and Kim Hyang-gi.",
+    poster: "https://upload.wikimedia.org/wikipedia/en/9/95/Along_With_the_Gods_-_The_Two_Worlds.jpg",
+    driveId: "1b30CnJ5byr71TJbUW0fBB-cZa5Sfau3J",
+    featured: false,
+    colors: ["#43232e", "#161720"]
   }
 ];
