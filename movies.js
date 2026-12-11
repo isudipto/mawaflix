@@ -38,5 +38,16 @@ window.MOVIES = [
     driveId: "1D_j71UYPPceSdgyhxG4el4E0mcC5j4Vn",
     featured: false,
     colors: ["#43232e", "#161720"]
+  },
+  {
+    id: "the-school-for-good-and-evil",
+    title: "The School for Good and Evil",
+    year: 2022,
+    genre: "Fantasy",
+    description: "The School for Good and Evil is a 2022 American fantasy film directed by Paul Feig from a screenplay he co-wrote with David Magee, based on the 2013 novel of the same name by Soman Chainani. The film stars an ensemble cast led by Sophia Anne Caruso as Sophie and Sofia Wylie as Agatha, two best friends who are sent to the Schools for Good and Evil. After their fortunes are seemingly reversed, their friendship is put to the test.",
+    poster: "https://upload.wikimedia.org/wikipedia/en/c/c5/The_School_for_Good_and_Evil_movie_poster.jpeg",
+    driveId: "1734CRCfYzPh7-rTE3kp1pMsNAgXERmp0",
+    featured: false,
+    colors: ["#43232e", "#161720"]
   }
 ];
