@@ -194,6 +194,7 @@
 
   async function gh(url, options = {}) {
     const res = await fetch(`https://api.github.com/${url}`, {
+      cache: "no-store",
       ...options,
       headers: {
         accept: "application/vnd.github+json",
@@ -206,7 +207,8 @@
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       if (res.status === 401) throw new Error("Token is not valid. Connect again with a new token.");
-      if (res.status === 403) throw new Error("GitHub refused the token. Check that Contents is set to Read and write for this repository.");
+      if (/sha/i.test(data.message || "")) throw new Error("The saved file is out of date. Click Reload from GitHub, then try again.");
+      if (res.status === 403 || res.status === 422) throw new Error("GitHub refused the write. Set Repository permissions → Contents → Read and write on the token, then connect again.");
       if (res.status === 404) throw new Error(`Cannot find ${settings.owner}/${settings.repo} or ${FILE}. Check the user, repository and branch.`);
       if (res.status === 409) throw new Error("The file changed on GitHub. Click Reload from GitHub, then try again.");
       throw new Error(data.message || `GitHub error (${res.status})`);
@@ -220,7 +222,7 @@
       return false;
     }
     log("Loading movies.js from GitHub…", "ok");
-    const data = await gh(`repos/${settings.owner}/${settings.repo}/contents/${FILE}?ref=${encodeURIComponent(settings.branch)}`);
+    const data = await gh(`repos/${settings.owner}/${settings.repo}/contents/${FILE}?ref=${encodeURIComponent(settings.branch)}&cb=${Date.now()}`);
     sha = data.sha;
     movies = T.parseMovies(base64ToText(data.content));
     renderRows();
@@ -228,7 +230,17 @@
     return true;
   }
 
+  /* Check that the token can write to this repository. */
+  async function checkWriteAccess() {
+    const repo = await gh(`repos/${settings.owner}/${settings.repo}`);
+    if (repo.permissions && repo.permissions.push === false) {
+      throw new Error("This token can only read. Open the token settings, set Contents to Read and write, then connect again.");
+    }
+    return true;
+  }
+
   async function commitCatalog(message) {
+    if (!sha) throw new Error("No file data yet. Click Reload from GitHub first.");
     const content = T.serializeMovies(movies);
     const data = await gh(`repos/${settings.owner}/${settings.repo}/contents/${FILE}`, {
       method: "PUT",
@@ -241,7 +253,20 @@
     });
     sha = data.content.sha;
     const commit = data.commit?.sha?.slice(0, 7) || "";
-    log(`Saved. Commit ${commit} on ${settings.branch}.\nThe live site updates in about 30-60 seconds.`);
+
+    /* Read the file back, so the list always matches the repository. */
+    const check = await gh(`repos/${settings.owner}/${settings.repo}/contents/${FILE}?ref=${encodeURIComponent(settings.branch)}&cb=${Date.now()}`);
+    const saved = base64ToText(check.content);
+    movies = T.parseMovies(saved);
+    sha = check.sha;
+    renderRows();
+
+    if (saved !== content) {
+      log("GitHub saved a different file. Click Reload from GitHub and try again.", "err");
+      return false;
+    }
+    log(`Saved. Commit ${commit} on ${settings.branch}. Now ${movies.length} ${movies.length === 1 ? "movie" : "movies"}.\nThe live site updates in about 30-60 seconds.`);
+    return true;
   }
 
   function escapeHTML(value) {
@@ -296,6 +321,7 @@
     if (!hasToken()) return log("Enter the GitHub user, repository and token.", "err");
     $("connectBtn").disabled = true;
     try {
+      await checkWriteAccess();
       await loadCatalog();
     } catch (error) {
       log(error.message, "err");
