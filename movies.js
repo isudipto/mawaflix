@@ -19,11 +19,11 @@ window.MOVIES = [
   },
   {
     id: "the-wonder",
-    title: "The Wonder",
-    year: 2022,
-    genre: "Period Psychological Drama",
-    description: "The Wonder is a 2022 period psychological drama film directed by Sebastián Lelio. Emma Donoghue, Lelio, and Alice Birch wrote the screenplay based on the 2016 novel of the same name by Donoghue. Set shortly after the Great Famine, it follows an English nurse sent to a rural Irish village to observe a young 'fasting girl', who is seemingly able to miraculously survive without eating. Florence Pugh leads an ensemble cast that includes Tom Burke, Niamh Algar, Elaine Cassidy, Dermot Crowley, Brían F. O'Byrne, David Wilmot, Ruth Bradley, Caolán Byrne, Josie Walker, Ciarán Hinds, Toby Jones, and Kíla Lord Cassidy.",
-    poster: "https://upload.wikimedia.org/wikipedia/en/2/21/The_Wonder_%28film%29.jpg",
+    title: "Wonder Woman",
+    year: 2017,
+    genre: "Superhero",
+    description: "Wonder Woman is a 2017 superhero film based on the DC Comics character Wonder Woman. Directed by Patty Jenkins from a screenplay by Allan Heinberg, and based on a story by Heinberg, Zack Snyder, and Jason Fuchs, it is the fourth film in the DC Extended Universe (DCEU). Gal Gadot stars as Diana Prince / Wonder Woman alongside Chris Pine, Robin Wright, Danny Huston, David Thewlis, Connie Nielsen, and Elena Anaya. The film follows Diana, an Amazon princess, as she leaves her home island of Themyscira after the American spy Steve Trevor informs her about World War I. Believing it to be orchestrated by Ares, the god of war, she sets out to stop the conflict.",
+    poster: "https://upload.wikimedia.org/wikipedia/en/b/b0/Wonder_Woman_%282017_film%29_poster.jpg",
     driveId: "1WY_6m60vy0Lb1uEoimw4tS-tjb77Hb4E",
     featured: false,
     colors: ["#43232e", "#161720"]
