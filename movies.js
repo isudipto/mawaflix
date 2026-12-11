@@ -71,16 +71,5 @@ window.MOVIES = [
     driveId: "1EoGILBERuwZBOPNhr9N4tdMYXmp2wYl4",
     featured: false,
     colors: ["#43232e", "#161720"]
-  },
-  {
-    id: "ferdinand",
-    title: "Ferdinand",
-    year: 2017,
-    genre: "Animated Comedy-Drama Adventure",
-    description: "Ferdinand is a 2017 American animated comedy-drama adventure film directed by Carlos Saldanha and starring the voices of John Cena, Kate McKinnon, Bobby Cannavale, Peyton Manning, Anthony Anderson, David Tennant, Gina Rodriguez, Daveed Diggs, Gabriel Iglesias, and Miguel Ángel Silvestre. Loosely based on Munro Leaf and Robert Lawson's 1936 children's book The Story of Ferdinand, it was produced by 20th Century Fox Animation, Blue Sky Studios, and Davis Entertainment. The story follows a pacifist bull named Ferdinand (Cena) who, after escaping a bullfighting-training ranch and settling at a flower farm, is captured and brought back to the ranch, where he must overcome the expectations of a violent tradition and lead a misfit team on a perilous journey across Spain to escape once again and return home.",
-    poster: "https://upload.wikimedia.org/wikipedia/en/0/03/Ferdinand_%28film%29.png",
-    driveId: "1lH7yc3R4mhQRRatSGaLbgrX2MZL4rM6s",
-    featured: false,
-    colors: ["#43232e", "#161720"]
   }
 ];
