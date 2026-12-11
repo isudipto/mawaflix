@@ -168,6 +168,22 @@
     const episodes = episodesOf(state.selected);
     openPlayer(state.selected, episodes.length ? episodes[0] : null);
   });
+  /* Full screen for the player. On phones the Drive player needs our page in
+     full screen to use the full width. */
+  $("playerFull").addEventListener("click", async () => {
+    const modal = document.querySelector(".player-modal");
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        return;
+      }
+      if (modal.requestFullscreen) await modal.requestFullscreen();
+      else throw new Error("no fullscreen");
+    } catch {
+      showToast("This browser cannot expand the player. Tap Open in Drive.");
+    }
+  });
+
   $("aboutButton").addEventListener("click", () => showToast("MawaFlix — your personal movie collection."));
   $("yearNow").textContent = new Date().getFullYear();
 
