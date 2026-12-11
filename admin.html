@@ -216,27 +216,29 @@
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      if (res.status === 401) throw new Error("Token is not valid. Connect again with a new token.");
-      if (/sha/i.test(data.message || "")) throw new Error("The saved file is out of date. Click Reload from GitHub, then try again.");
-      if (res.status === 403 || res.status === 422) throw new Error("GitHub refused the write. Set Repository permissions → Contents → Read and write on the token, then connect again.");
-      if (res.status === 404) throw new Error(`Cannot find ${settings.owner}/${settings.repo} or ${FILE}. Check the user, repository and branch.`);
-      if (res.status === 409) throw new Error("The file changed on GitHub. Click Reload from GitHub, then try again.");
-      throw new Error(data.message || `GitHub error (${res.status})`);
+      const raw = String(data.message || "").trim();
+      const detail = raw ? `\nGitHub said ${res.status}: ${raw}` : `\nGitHub said ${res.status}.`;
+      if (res.status === 401) throw new Error("Token is not valid. Connect again with a new token." + detail);
+      if (/sha/i.test(raw)) throw new Error("The saved file is out of date. Click Reload from GitHub, then try again." + detail);
+      if (res.status === 403 || res.status === 422) throw new Error("GitHub refused the write. Set Repository permissions → Contents → Read and write on the token, then connect again." + detail);
+      if (res.status === 404) throw new Error(`Cannot find ${settings.owner}/${settings.repo} or ${FILE}. Check the user, repository and branch.` + detail);
+      if (res.status === 409) throw new Error("The file changed on GitHub. Click Reload from GitHub, then try again." + detail);
+      throw new Error("GitHub request failed." + detail);
     }
     return data;
   }
 
-  async function loadCatalog() {
+  async function loadCatalog(silent = false) {
     if (!hasToken()) {
       $("rows").innerHTML = '<tr><td colspan="4" class="tiny">Connect to GitHub to load movies.</td></tr>';
       return false;
     }
-    log("Loading movies.js from GitHub…", "ok");
+    if (!silent) log("Loading movies.js from GitHub…", "ok");
     const data = await gh(`repos/${settings.owner}/${settings.repo}/contents/${FILE}?ref=${encodeURIComponent(settings.branch)}&cb=${Date.now()}`);
     sha = data.sha;
     movies = T.parseMovies(base64ToText(data.content));
     renderRows();
-    log(`Loaded ${movies.length} ${movies.length === 1 ? "movie" : "movies"} from ${settings.owner}/${settings.repo}.`);
+    if (!silent) log(`Loaded ${movies.length} ${movies.length === 1 ? "movie" : "movies"} from ${settings.owner}/${settings.repo}.`);
     return true;
   }
 
@@ -390,8 +392,8 @@
       $("movieForm").reset();
       fillForm(null);
     } catch (error) {
-      log(error.message, "err");
-      try { await loadCatalog(); } catch { /* keep the current list */ }
+      try { await loadCatalog(true); } catch { /* keep the current list */ }
+      log(`NOT saved. ${error.message}`, "err");
     } finally {
       $("saveBtn").disabled = false;
     }
@@ -407,8 +409,8 @@
       const saved = await commitCatalog(`Delete movie: ${movie.title}`);
       if (saved !== false) setStatus(`Deleted "${movie.title}". Now ${movies.length} ${movies.length === 1 ? "movie" : "movies"}.\nThe live site updates in about 30-60 seconds.`, "ok");
     } catch (error) {
-      log(error.message, "err");
-      try { await loadCatalog(); } catch { /* keep the current list */ }
+      try { await loadCatalog(true); } catch { /* keep the current list */ }
+      log(`NOT deleted. ${error.message}`, "err");
     }
   }
 

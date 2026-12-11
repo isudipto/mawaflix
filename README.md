@@ -4,7 +4,7 @@ A responsive, Netflix-inspired static movie catalogue. It uses plain HTML, CSS a
 
 ## 1. Add your own movie information
 
-Open `movies.js`. Replace the six sample entries with movies you own or are authorized to share.
+Open `movies.js` (or use the admin page). Add only movies you own or are authorized to share.
 
 For each movie:
 - `title`: movie title

@@ -58,7 +58,7 @@
   Each movie needs a title and a driveId.
   Google Drive file ID: the long ID in a link like
   https://drive.google.com/file/d/FILE_ID/view
-*/\nwindow.MOVIES = [\n${body}\n];\n`;
+*/\nwindow.MOVIES = ${body ? `[\n${body}\n]` : "[]"};\n`;
   }
 
   function parseMovies(source) {
