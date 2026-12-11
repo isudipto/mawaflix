@@ -2,18 +2,6 @@
   const movies = window.MOVIES || [];
   const $ = (id) => document.getElementById(id);
   const state = { genre: "All", query: "", selected: null, sort: "featured" };
-  const progressKey = "mawaflix-progress-v1";
-
-  const getProgress = () => {
-    try { return JSON.parse(localStorage.getItem(progressKey) || "{}"); }
-    catch { return {}; }
-  };
-  const saveProgress = (id) => {
-    const progress = getProgress();
-    progress[id] = { updatedAt: Date.now() };
-    localStorage.setItem(progressKey, JSON.stringify(progress));
-    renderContinue();
-  };
   const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({
     "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
   }[c]));
@@ -65,13 +53,6 @@
       : "Try another title or choose a different genre.";
   }
 
-  function renderContinue() {
-    const progress = getProgress();
-    const watched = movies.filter(m => progress[m.id]).sort((a,b) => progress[b.id].updatedAt - progress[a.id].updatedAt);
-    $("continueSection").hidden = watched.length === 0;
-    $("continueRow").innerHTML = watched.map(cardMarkup).join("");
-  }
-
   function openDetails(id) {
     const movie = movies.find(m => m.id === id);
     if (!movie) return;
@@ -104,7 +85,6 @@
     } else {
       const src = `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
       $("playerFrame").innerHTML = `<iframe src="${src}" title="${escapeHTML(movie.title)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>`;
-      saveProgress(movie.id);
     }
     $("playerModal").hidden = false;
     document.body.style.overflow = "hidden";
@@ -172,5 +152,4 @@
   $("heroCount").textContent = String(Math.max(movies.length, 1)).padStart(2, "0");
   renderGenres();
   renderMovies();
-  renderContinue();
 })();

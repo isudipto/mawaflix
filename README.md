@@ -89,15 +89,14 @@ Then visit `http://localhost:8000`.
 - A public GitHub Pages site is public. Hiding a link or adding a frontend-only password does not make it private.
 - Anyone with a Drive link can potentially access the file when Drive sharing is set to “Anyone with the link”.
 - Do not put passwords, API keys, or private credentials in these files.
-- Continue Watching is saved in the viewer's own browser using localStorage. It does not sync between devices.
-- This version tracks that a movie was opened, not the exact playback timestamp. Google Drive's embedded player does not expose reliable playback progress to this static site.
+- Nothing is saved in the viewer's browser. The site keeps no watch history.
 
 ## Project files
 
 - `index.html` — page structure
 - `styles.css` — responsive dark theme
 - `movies.js` — editable movie catalogue and Drive IDs
-- `app.js` — search, filters, details, player and Continue Watching
+- `app.js` — search, filters, details and player
 - `admin.html` — admin page that adds Google Drive links through the GitHub API
 - `catalog-tools.js` — shared helpers for reading and writing `movies.js`
 - `server.js` — optional local preview server
