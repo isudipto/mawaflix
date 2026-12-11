@@ -219,7 +219,7 @@
   if (featured) {
     $("heroTitle").innerHTML = `${escapeHTML(featured.title.split(" ").slice(0,2).join(" "))}<br><em>${escapeHTML(featured.title.split(" ").slice(2).join(" ") || "Now showing.")}</em>`;
     $("heroDescription").textContent = featured.description;
-    $("heroRating").textContent = ` ${featured.rating}`;
+    $("heroRating").textContent = featured.rating ? ` ${featured.rating}` : " FEATURED";
     $("heroGenre").textContent = featured.genre;
     $("heroYear").textContent = featured.year;
     if (featured.poster) $("hero").style.backgroundImage = `linear-gradient(90deg,#08090d 0%,rgba(8,9,13,.92) 32%,rgba(8,9,13,.5) 100%),url("${featured.poster}")`;

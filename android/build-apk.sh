@@ -39,8 +39,11 @@ echo "== java"
   -d "$(W "$BUILD/classes")" "$(W MainActivity.java)"
 
 echo "== dex"
+# Every compiled class must go in, including helpers like MainActivity$1.
+# Missing them makes Android crash with NoClassDefFoundError.
+"$JDK/bin/jar.exe" cf "$(W "$BUILD/classes.jar")" -C "$(W "$BUILD/classes")" .
 "$BT/d8.bat" --lib "$(W "$AJAR")" --min-api 21 \
-  --output "$(W "$BUILD/dex")" "$(W "$BUILD/classes/com/mawaflix/app/MainActivity.class")"
+  --output "$(W "$BUILD/dex")" "$(W "$BUILD/classes.jar")"
 
 cp "$BUILD/base.apk" "$BUILD/app.apk"
 "$JDK/bin/jar.exe" uf "$(W "$BUILD/app.apk")" -C "$(W "$BUILD/dex")" classes.dex
@@ -63,6 +66,6 @@ fi
   --out "$(W "$HERE/mawaflix.apk")" \
   "$(W "$BUILD/aligned.apk")"
 
-"$BT/apksigner.bat" verify --print-certs "$(W "$HERE/mawaflix.apk")" | head -5
+"$BT/apksigner.bat" verify --print-certs "$(W "$HERE/mawaflix.apk")" | head -3
 ls -lh "$HERE/mawaflix.apk"
 echo "== APK ready: android/mawaflix.apk"
