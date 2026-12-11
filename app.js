@@ -149,7 +149,7 @@
       $("playerOpen").textContent = "Open on YouTube";
       /* YouTube needs the page address as referrer. Without it YouTube blocks
          the video and shows "Video player configuration error". */
-      $("playerNote").textContent = "Playback is provided by YouTube. If the video does not play, the owner may have turned off embedding for other websites. Tap Open on YouTube.";
+      $("playerNote").textContent = "Playback is provided by YouTube. Tap ⛶ for full screen. If the video does not play, the owner may have turned off embedding for other websites. Tap Open on YouTube.";
       $("playerFrame").innerHTML = `<iframe src="${escapeHTML(src)}" title="${escapeHTML(title)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
     } else if (video.kind === "link") {
       $("playerOpen").href = video.value;
@@ -160,7 +160,7 @@
       const src = `https://drive.google.com/file/d/${encodeURIComponent(video.value)}/preview`;
       $("playerOpen").href = `https://drive.google.com/file/d/${encodeURIComponent(video.value)}/view`;
       $("playerOpen").textContent = "Open in Drive";
-      $("playerNote").textContent = "Playback is provided by Google Drive. On a phone, turn the phone sideways for a wider view. If the play bar does not show, tap Open in Drive. If playback is unavailable, check the file's sharing settings and Google Drive playback limits.";
+      $("playerNote").textContent = "Playback is provided by Google Drive. Tap ⛶ for full screen: the app turns the video to landscape. If the play bar does not show, tap Open in Drive. If playback is unavailable, check the file's sharing settings and Google Drive playback limits.";
       $("playerFrame").innerHTML = `<iframe src="${escapeHTML(src)}" title="${escapeHTML(title)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe>`;
     }
 
