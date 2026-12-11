@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MawaFlix Admin</title>
+<style>
+  :root{--bg:#08090d;--panel:#11131a;--panel2:#181b24;--text:#f5f5f7;--muted:#9296a3;--red:#e50914;--line:rgba(255,255,255,.09)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,"Segoe UI",Arial,sans-serif}
+  header{display:flex;align-items:center;gap:14px;padding:18px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .brand{display:inline-flex;align-items:center;gap:2px;font-weight:800;font-size:21px;letter-spacing:-1px}
+  .brand b{display:grid;place-items:center;width:26px;height:26px;margin-right:5px;border-radius:7px;background:var(--red);font-size:16px}
+  .brand i{color:var(--red);font-style:normal}
+  .badge{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:3px 9px;border-radius:99px}
+  .grow{flex:1}
+  a{color:#ff6b73}
+  main{display:grid;grid-template-columns:minmax(320px,420px) 1fr;gap:24px;padding:24px;align-items:start}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:20px}
+  h2{margin:0 0 4px;font-size:17px}
+  p.hint{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.5}
+  label{display:block;font-size:12px;color:var(--muted);margin:12px 0 5px}
+  input,textarea,select{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:9px 11px;font:inherit;font-size:14px;outline:none}
+  input:focus,textarea:focus{border-color:#ff354055}
+  textarea{resize:vertical;min-height:70px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .check{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px;color:var(--text)}
+  .check input{width:16px;height:16px}
+  button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 16px;font-size:13px;font-weight:600}
+  button.primary{background:var(--red);border-color:var(--red)}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  .actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;color:var(--muted);font-weight:600;font-size:11px;letter-spacing:.06em;padding:0 8px 8px}
+  td{padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}
+  .drive-ok{color:#5ddb8f}
+  .drive-no{color:#ff8a90}
+  .tiny{font-size:11px;color:var(--muted);word-break:break-all}
+  .link-btn{background:none;border:0;color:#ff8a90;padding:0;font-size:12px;text-decoration:underline}
+  .link-btn.edit{color:#8ecbff}
+  #log{margin-top:12px;font-size:13px;line-height:1.5;min-height:20px;white-space:pre-wrap}
+  .ok{color:#5ddb8f}.err{color:#ff8a90}
+</style>
+</head>
+<body>
+<header>
+  <span class="brand"><b>M</b>Mawa<i>Flix</i></span>
+  <span class="badge">Local admin</span>
+  <span class="grow"></span>
+  <span class="badge" id="gitInfo">Reading git status…</span>
+</header>
+
+<main>
+  <section>
+    <h2 id="formTitle">Add a movie</h2>
+    <p class="hint">Paste the Google Drive share link. The ID is read automatically. Set the Drive file to “Anyone with the link” so the video plays for visitors.</p>
+
+    <form id="movieForm">
+      <label for="title">Title *</label>
+      <input id="title" name="title" required placeholder="The Last Horizon">
+
+      <label for="driveLink">Google Drive link or file ID *</label>
+      <input id="driveLink" name="driveLink" placeholder="https://drive.google.com/file/d/FILE_ID/view">
+      <p class="tiny" id="driveHint">Accepted: /file/d/ID/view, ?id=ID, open?id=ID, or the plain ID.</p>
+
+      <div class="row">
+        <div><label for="year">Year</label><input id="year" name="year" inputmode="numeric" placeholder="2025"></div>
+        <div><label for="genre">Genre</label><input id="genre" name="genre" placeholder="Adventure"></div>
+      </div>
+      <div class="row">
+        <div><label for="rating">Rating</label><input id="rating" name="rating" placeholder="8.4"></div>
+        <div><label for="duration">Duration</label><input id="duration" name="duration" placeholder="2h 08m"></div>
+      </div>
+
+      <label for="description">Description</label>
+      <textarea id="description" name="description" placeholder="Short synopsis"></textarea>
+
+      <label for="poster">Poster image URL (optional)</label>
+      <input id="poster" name="poster" placeholder="https://… or assets/posters/movie-1.jpg">
+
+      <label for="colors">Fallback poster colors (optional)</label>
+      <input id="colors" name="colors" placeholder="#783e45, #171923">
+
+      <div class="check"><input id="featured" name="featured" type="checkbox"> <label for="featured" style="margin:0">Show in the hero (featured movie)</label></div>
+
+      <div class="actions">
+        <button class="primary" type="submit" id="saveBtn">Save movie</button>
+        <button type="button" id="resetBtn">Clear form</button>
+      </div>
+    </form>
+    <div id="log" role="status" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <h2>Movies</h2>
+    <p class="hint">Green means a Drive link is set. Click Edit to change a movie. After changes, click Publish to put them on the live site.</p>
+    <div class="actions" style="margin:0 0 16px">
+      <button class="primary" id="publishBtn">Publish to GitHub</button>
+      <button id="refreshBtn">Refresh</button>
+    </div>
+    <table>
+      <thead><tr><th>Movie</th><th>Genre</th><th>Drive</th><th></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="4" class="tiny">Loading…</td></tr></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const form = $("movieForm");
+  let movies = [];
+  let editingId = null;
+
+  const log = (text, kind = "ok") => {
+    const el = $("log");
+    el.className = kind;
+    el.textContent = text;
+  };
+
+  const api = async (url, options = {}) => {
+    const res = await fetch(url, {
+      headers: { "content-type": "application/json" },
+      ...options
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    return data;
+  };
+
+  const renderGit = (git = {}) => {
+    if (git.error) { $("gitInfo").textContent = "git: " + git.error; return; }
+    $("gitInfo").textContent = `${git.branch} · ${git.lastCommit}${git.unpublished ? " · unpublished changes" : " · published"}`;
+  };
+
+  const renderRows = () => {
+    const rows = $("rows");
+    if (!movies.length) {
+      rows.innerHTML = '<tr><td colspan="4" class="tiny">No movies yet. Add the first one.</td></tr>';
+      return;
+    }
+    rows.innerHTML = movies.map((m) => `
+      <tr>
+        <td><strong>${escapeHTML(m.title)}</strong><div class="tiny">${escapeHTML(m.year || "")}${m.featured ? " · featured" : ""}</div></td>
+        <td>${escapeHTML(m.genre || "")}</td>
+        <td>${m.driveId
+          ? `<span class="drive-ok">set</span><div class="tiny">${escapeHTML(m.driveId)}</div>`
+          : '<span class="drive-no">missing</span>'}</td>
+        <td>
+          <button class="link-btn edit" data-edit="${escapeHTML(m.id)}">Edit</button>
+          <button class="link-btn" data-delete="${escapeHTML(m.id)}">Delete</button>
+        </td>
+      </tr>`).join("");
+  };
+
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  }
+
+  async function load() {
+    try {
+      const data = await api("api/movies");
+      movies = data.movies;
+      renderRows();
+      renderGit(data.git);
+    } catch (error) {
+      log("Cannot load movies: " + error.message, "err");
+    }
+  }
+
+  function fillForm(movie) {
+    editingId = movie ? movie.id : null;
+    $("formTitle").textContent = movie ? `Edit: ${movie.title}` : "Add a movie";
+    $("title").value = movie?.title || "";
+    $("driveLink").value = movie?.driveId || "";
+    $("year").value = movie?.year || "";
+    $("genre").value = movie?.genre || "";
+    $("rating").value = movie?.rating || "";
+    $("duration").value = movie?.duration || "";
+    $("description").value = movie?.description || "";
+    $("poster").value = movie?.poster || "";
+    $("colors").value = Array.isArray(movie?.colors) ? movie.colors.join(", ") : "";
+    $("featured").checked = Boolean(movie?.featured);
+    $("saveBtn").textContent = movie ? "Save changes" : "Save movie";
+    if (movie) window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const payload = {
+      title: $("title").value,
+      driveId: $("driveLink").value,
+      year: $("year").value,
+      genre: $("genre").value,
+      rating: $("rating").value,
+      duration: $("duration").value,
+      description: $("description").value,
+      poster: $("poster").value,
+      colors: $("colors").value,
+      featured: $("featured").checked
+    };
+    $("saveBtn").disabled = true;
+    try {
+      const data = editingId
+        ? await api(`api/movies/${encodeURIComponent(editingId)}`, { method: "PUT", body: JSON.stringify(payload) })
+        : await api("api/movies", { method: "POST", body: JSON.stringify(payload) });
+      movies = data.movies;
+      renderRows();
+      renderGit(data.git);
+      log(editingId ? "Saved. Click Publish to update the live site." : "Movie added. Click Publish to update the live site.");
+      fillForm(null);
+      form.reset();
+    } catch (error) {
+      log(error.message, "err");
+    } finally {
+      $("saveBtn").disabled = false;
+    }
+  });
+
+  $("rows").addEventListener("click", async (event) => {
+    const editId = event.target.closest("[data-edit]")?.dataset.edit;
+    if (editId) {
+      fillForm(movies.find((m) => m.id === editId));
+      return;
+    }
+    const deleteId = event.target.closest("[data-delete]")?.dataset.delete;
+    if (deleteId) {
+      const movie = movies.find((m) => m.id === deleteId);
+      if (!confirm(`Delete "${movie?.title}" from movies.js?`)) return;
+      try {
+        const data = await api(`api/movies/${encodeURIComponent(deleteId)}`, { method: "DELETE" });
+        movies = data.movies;
+        renderRows();
+        renderGit(data.git);
+        log("Deleted. Click Publish to update the live site.");
+      } catch (error) {
+        log(error.message, "err");
+      }
+    }
+  });
+
+  $("publishBtn").addEventListener("click", async () => {
+    $("publishBtn").disabled = true;
+    log("Publishing…");
+    try {
+      const data = await api("api/publish", { method: "POST", body: JSON.stringify({ message: "Update MawaFlix movie catalogue" }) });
+      renderGit(data.git);
+      log(data.message + (data.commit ? `\n${data.commit}` : ""), data.pushed ? "ok" : "err");
+    } catch (error) {
+      log("Publish failed: " + error.message, "err");
+    } finally {
+      $("publishBtn").disabled = false;
+    }
+  });
+
+  $("resetBtn").addEventListener("click", () => { form.reset(); fillForm(null); log(""); });
+  $("refreshBtn").addEventListener("click", load);
+  $("driveLink").addEventListener("input", (event) => {
+    const match = event.target.value.match(/\/(?:file\/)?d\/([A-Za-z0-9_-]{10,})|[?&]id=([A-Za-z0-9_-]{10,})/);
+    const id = match ? (match[1] || match[2]) : "";
+    $("driveHint").textContent = id ? `File ID: ${id}` : "Accepted: /file/d/ID/view, ?id=ID, open?id=ID, or the plain ID.";
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

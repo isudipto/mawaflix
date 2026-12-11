@@ -1,0 +1,9 @@
+{
+  "name": "mawaflix",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MawaFlix static movie site with a local admin backend for Google Drive links.",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

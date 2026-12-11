@@ -72,15 +72,23 @@
     document.body.style.overflow = "hidden";
   }
 
+  function driveFileId(value) {
+    const text = String(value ?? "").trim();
+    if (!text) return "";
+    const match = text.match(/\/file\/d\/([A-Za-z0-9_-]{10,})|[?&]id=([A-Za-z0-9_-]{10,})|\/d\/([A-Za-z0-9_-]{10,})|^([A-Za-z0-9_-]{10,})$/);
+    return match ? (match[1] || match[2] || match[3] || match[4] || "") : "";
+  }
+
   function openPlayer(movie) {
     if (!movie) return;
+    const fileId = driveFileId(movie.driveId);
     $("detailModal").hidden = true;
     $("playerTitle").textContent = movie.title;
-    if (!movie.driveId) {
+    if (!fileId) {
       $("playerFrame").innerHTML = `<div class="player-placeholder"><span>▶</span><p>Google Drive video ID not added yet.</p></div>`;
       showToast("Add this movie's Google Drive ID in movies.js first.");
     } else {
-      const src = `https://drive.google.com/file/d/${encodeURIComponent(movie.driveId)}/preview`;
+      const src = `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
       $("playerFrame").innerHTML = `<iframe src="${src}" title="${escapeHTML(movie.title)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>`;
       saveProgress(movie.id);
     }
