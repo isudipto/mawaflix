@@ -90,23 +90,46 @@
     return match ? (match[1] || match[2] || match[3] || match[4] || "") : "";
   }
 
+  /* One video entry can come from Google Drive, YouTube or a direct video link. */
+  function videoOf(item, sourceHint) {
+    if (!item) return null;
+    const source = item.source || sourceHint || "drive";
+    if (source === "youtube" && item.youtubeId) return { kind: "youtube", value: item.youtubeId };
+    if (source === "link" && item.videoUrl) return { kind: "link", value: item.videoUrl };
+    const fileId = driveFileId(item.driveId);
+    return fileId ? { kind: "drive", value: fileId } : null;
+  }
+
   function openPlayer(movie, episode) {
     if (!movie) return;
     const episodes = episodesOf(movie);
     const part = episode || (episodes.length ? episodes[0] : null);
-    const fileId = driveFileId(part ? part.driveId : movie.driveId);
+    const video = videoOf(part || movie, movie.source);
+    const title = part ? `${movie.title} — ${part.title}` : movie.title;
     $("detailModal").hidden = true;
-    $("playerTitle").textContent = part ? `${movie.title} — ${part.title}` : movie.title;
-    $("playerOpen").hidden = !fileId;
-    if (fileId) $("playerOpen").href = `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/view`;
-    if (!fileId) {
-      const message = movie.type === "series" ? "No episodes added yet." : "Google Drive video ID not added yet.";
+    $("playerTitle").textContent = title;
+    $("playerOpen").hidden = !video;
+
+    if (!video) {
+      const message = movie.type === "series" ? "No episodes added yet." : "No video link added yet.";
       $("playerFrame").innerHTML = `<div class="player-placeholder"><span>▶</span><p>${message}</p></div>`;
       showToast(message);
+    } else if (video.kind === "youtube") {
+      const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.value)}?rel=0&playsinline=1`;
+      $("playerOpen").href = `https://www.youtube.com/watch?v=${encodeURIComponent(video.value)}`;
+      $("playerOpen").textContent = "Open on YouTube";
+      $("playerFrame").innerHTML = `<iframe src="${escapeHTML(src)}" title="${escapeHTML(title)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>`;
+    } else if (video.kind === "link") {
+      $("playerOpen").href = video.value;
+      $("playerOpen").textContent = "Open video";
+      $("playerFrame").innerHTML = `<video class="player-video" src="${escapeHTML(video.value)}" controls playsinline preload="metadata"></video>`;
     } else {
-      const src = `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
-      $("playerFrame").innerHTML = `<iframe src="${src}" title="${escapeHTML(movie.title)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>`;
+      const src = `https://drive.google.com/file/d/${encodeURIComponent(video.value)}/preview`;
+      $("playerOpen").href = `https://drive.google.com/file/d/${encodeURIComponent(video.value)}/view`;
+      $("playerOpen").textContent = "Open in Drive";
+      $("playerFrame").innerHTML = `<iframe src="${escapeHTML(src)}" title="${escapeHTML(title)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>`;
     }
+
     $("playerModal").hidden = false;
     document.body.style.overflow = "hidden";
   }

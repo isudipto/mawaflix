@@ -16,7 +16,7 @@
   .grow{flex:1}
   a{color:#ff6b73}
   main{display:grid;grid-template-columns:minmax(320px,420px) 1fr;gap:24px;padding:24px;align-items:start}
-  @media(max-width:900px){main{grid-template-columns:1fr}}
+  @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}main>div,section{min-width:0}}
   section{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:20px}
   section + section{margin-top:0}
   h2{margin:0 0 4px;font-size:17px}
@@ -54,7 +54,21 @@
   .ep-row{display:grid;grid-template-columns:1fr 1.3fr auto;gap:8px;margin-top:8px;align-items:start}
   .ep-row input{font-size:13px}
   .ep-row button{padding:8px 10px}
-  @media(max-width:600px){.ep-row{grid-template-columns:1fr;gap:6px}}
+  .source-tabs{display:flex;gap:6px;overflow-x:auto;margin:6px 0 0;padding-bottom:2px}
+  .source-tab{white-space:nowrap;padding:8px 13px;font-size:12px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--muted)}
+  .source-tab.selected{background:var(--red);border-color:var(--red);color:#fff}
+  .table-scroll{overflow-x:auto}
+  @media(max-width:600px){
+    main{padding:12px;gap:14px}
+    .source-tabs{width:100%;max-width:100%}
+    .title-row{flex-wrap:wrap}
+    section{padding:14px}
+    .ep-row{grid-template-columns:1fr;gap:6px}
+    input,textarea,select{font-size:16px}
+    button{min-height:42px}
+    .actions button{flex:1}
+    table{min-width:420px}
+  }
 </style>
 </head>
 <body>
@@ -112,9 +126,16 @@
           <option value="series">Web series</option>
         </select>
 
+        <label>Where is the video?</label>
+        <div class="source-tabs" id="sourceTabs" role="tablist">
+          <button type="button" class="source-tab selected" data-source="drive" role="tab">Google Drive</button>
+          <button type="button" class="source-tab" data-source="youtube" role="tab">YouTube</button>
+          <button type="button" class="source-tab" data-source="link" role="tab">Video link</button>
+        </div>
+
         <div id="movieDrive">
-          <label for="driveLink">Google Drive link or file ID</label>
-          <input id="driveLink" placeholder="https://drive.google.com/file/d/FILE_ID/view">
+          <label for="videoLink" id="videoLinkLabel">Google Drive link or file ID</label>
+          <input id="videoLink" placeholder="https://drive.google.com/file/d/FILE_ID/view">
           <p class="tiny" id="driveHint">Accepted: /file/d/ID/view, ?id=ID, open?id=ID, or the plain ID.</p>
         </div>
 
@@ -122,7 +143,7 @@
           <label>Episodes</label>
           <div id="episodeRows"></div>
           <button type="button" id="addEpisodeBtn" style="margin-top:8px">+ Add episode</button>
-          <p class="tiny" id="seriesHint" style="margin:6px 0 0">One row per episode. Paste that episode's Google Drive link. All episodes stay in one card on the site.</p>
+          <p class="tiny" id="seriesHint" style="margin:6px 0 0">One row per episode. Paste that episode's link. All episodes stay in one card on the site.</p>
         </div>
 
         <div class="row">
@@ -163,10 +184,12 @@
     </div>
     <div id="versions" hidden></div>
     <div id="listStatus" role="status" aria-live="polite">Connect to GitHub to load movies.</div>
+    <div class="table-scroll">
     <table>
-      <thead><tr><th>Title</th><th>Genre</th><th>Drive</th><th></th></tr></thead>
+      <thead><tr><th>Title</th><th>Genre</th><th>Source</th><th></th></tr></thead>
       <tbody id="rows"><tr><td colspan="4" class="tiny">Connect to GitHub to load movies.</td></tr></tbody>
     </table>
+    </div>
   </section>
 </main>
 
@@ -183,6 +206,28 @@ function startAdmin() {
   let pendingDelete = null;
   let pendingRestore = null;
   let lastCommits = [];
+  let source = "drive";
+  const SOURCE_INFO = {
+    drive: {
+      label: "Google Drive link or file ID",
+      placeholder: "https://drive.google.com/file/d/FILE_ID/view",
+      hint: "Accepted: /file/d/ID/view, ?id=ID, open?id=ID, or the plain ID. Set the file to Anyone with the link.",
+      short: "Google Drive"
+    },
+    youtube: {
+      label: "YouTube link or video ID",
+      placeholder: "https://www.youtube.com/watch?v=VIDEO_ID",
+      hint: "Accepted: watch?v=ID, youtu.be/ID, /shorts/ID, /embed/ID, or the plain 11-character ID. The video must be public or unlisted.",
+      short: "YouTube"
+    },
+    link: {
+      label: "Direct video link",
+      placeholder: "https://example.com/movie.mp4",
+      hint: "A full https link to a video file, for example .mp4 or .webm. Dropbox: change ?dl=0 to ?raw=1. Mega and Telegram links do not work.",
+      short: "Direct link"
+    }
+  };
+  const valueOf = (item, kind) => (item ? item[T.VALUE_KEY[kind || item.source || "drive"]] || "" : "");
 
   const setStatus = (text, kind = "ok") => {
     const el = $("listStatus");
@@ -222,7 +267,8 @@ function startAdmin() {
       stored = JSON.parse(sessionStorage.getItem(STORE_KEY) || localStorage.getItem(STORE_KEY) || "{}");
     } catch { stored = {}; }
     const host = location.hostname;
-    const pathRepo = location.pathname.split("/").filter(Boolean)[0] || "mawaflix";
+    const parts = location.pathname.split("/").filter(Boolean);
+    const pathRepo = parts.length > 1 ? parts[0] : "mawaflix";
     const guessOwner = host.endsWith(".github.io") ? host.split(".")[0] : "";
     settings = {
       owner: stored.owner || guessOwner || "isudipto",
@@ -356,12 +402,10 @@ function startAdmin() {
     }
     rows.innerHTML = movies.map((m) => {
       const episodes = m.type === "series" && Array.isArray(m.episodes) ? m.episodes : [];
-      const drive = episodes.length
-        ? `<span class="drive-ok">set</span><div class="tiny">${episodes.length} ${episodes.length === 1 ? "episode" : "episodes"}</div>`
-        : m.driveId
-          ? `<span class="drive-ok">set</span><div class="tiny">${escapeHTML(m.driveId)}</div>`
-          : '<span class="drive-no">missing</span>';
       const kind = m.type === "series" ? "series" : "movie";
+      const sourceName = SOURCE_INFO[m.source || "drive"].short;
+      const hasLink = episodes.length ? true : Boolean(valueOf(m));
+      const drive = `<span class="${hasLink ? "drive-ok" : "drive-no"}">${hasLink ? escapeHTML(sourceName) : "no link"}</span><div class="tiny">${episodes.length ? `${episodes.length} ${episodes.length === 1 ? "episode" : "episodes"}` : escapeHTML(valueOf(m)).slice(0, 24)}</div>`;
       return `
       <tr>
         <td><strong>${escapeHTML(m.title)}</strong><div class="tiny">${escapeHTML(m.year || "")} · ${kind}${m.featured ? " · featured" : ""}</div></td>
@@ -388,6 +432,23 @@ function startAdmin() {
       : (series ? "Add a web series" : "Add a movie");
   }
 
+  function syncSource() {
+    document.querySelectorAll(".source-tab").forEach((tab) => {
+      tab.classList.toggle("selected", tab.dataset.source === source);
+    });
+    const info = SOURCE_INFO[source];
+    $("videoLinkLabel").textContent = info.label;
+    $("videoLink").placeholder = info.placeholder;
+    $("driveHint").textContent = info.hint;
+    document.querySelectorAll(".ep-link").forEach((input) => { input.placeholder = info.placeholder; });
+    const word = source === "link" ? "video" : info.short;
+    $("seriesHint").textContent = `One row per episode. Paste that episode's ${word} link. All episodes stay in one card on the site.`;
+  }
+
+  document.querySelectorAll(".source-tab").forEach((tab) => {
+    tab.addEventListener("click", () => { source = tab.dataset.source; syncSource(); });
+  });
+
   function epRow(ep) {
     const row = document.createElement("div");
     row.className = "ep-row";
@@ -397,8 +458,8 @@ function startAdmin() {
     name.value = (ep && ep.title) || "";
     const link = document.createElement("input");
     link.className = "ep-link";
-    link.placeholder = "Google Drive link or file ID";
-    link.value = (ep && ep.driveId) || "";
+    link.placeholder = SOURCE_INFO[source].placeholder;
+    link.value = (ep && ep.value) || "";
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "link-btn";
@@ -418,9 +479,9 @@ function startAdmin() {
     return [...$("episodeRows").querySelectorAll(".ep-row")]
       .map((row) => ({
         title: row.querySelector(".ep-title").value,
-        driveId: row.querySelector(".ep-link").value
+        value: row.querySelector(".ep-link").value
       }))
-      .filter((ep) => ep.title.trim() || ep.driveId.trim());
+      .filter((ep) => ep.title.trim() || ep.value.trim());
   }
 
   function fillForm(movie) {
@@ -428,7 +489,8 @@ function startAdmin() {
     $("formTitle").textContent = movie ? `Edit: ${movie.title}` : "Add a movie";
     $("type").value = movie?.type === "series" ? "series" : "movie";
     $("title").value = movie?.title || "";
-    $("driveLink").value = movie?.driveId || "";
+    source = (movie && movie.source) || "drive";
+    $("videoLink").value = valueOf(movie);
     $("year").value = movie?.year || "";
     $("genre").value = movie?.genre || "";
     $("rating").value = movie?.rating || "";
@@ -437,9 +499,10 @@ function startAdmin() {
     $("poster").value = movie?.poster || "";
     $("colors").value = Array.isArray(movie?.colors) ? movie.colors.join(", ") : "";
     $("featured").checked = Boolean(movie?.featured);
-    renderEpisodeRows(movie?.episodes || []);
+    renderEpisodeRows((movie?.episodes || []).map((ep) => ({ title: ep.title, value: valueOf(ep) })));
     $("saveBtn").textContent = movie ? "Save changes to GitHub" : "Save to GitHub";
     syncType();
+    syncSource();
   }
 
   $("type").addEventListener("change", syncType);
@@ -488,8 +551,9 @@ function startAdmin() {
     const payload = {
       title: $("title").value,
       type: $("type").value,
-      episodes: collectEpisodes(),
-      driveId: $("driveLink").value,
+      source,
+      [T.VALUE_KEY[source]]: $("videoLink").value,
+      episodes: collectEpisodes().map((ep) => ({ title: ep.title, source, [T.VALUE_KEY[source]]: ep.value })),
       year: $("year").value,
       genre: $("genre").value,
       rating: $("rating").value,
@@ -692,13 +756,20 @@ function startAdmin() {
     if (shaToUse) { pendingRestore = shaToUse; renderVersions(lastCommits); }
   });
 
-  $("driveLink").addEventListener("input", (event) => {
-    const id = T.extractDriveId(event.target.value);
-    $("driveHint").textContent = id === null
-      ? "Cannot read this link. Use the form /file/d/ID/view or paste the plain file ID."
-      : id
-        ? `File ID: ${id}`
-        : "Accepted: /file/d/ID/view, ?id=ID, open?id=ID, or the plain ID.";
+  $("videoLink").addEventListener("input", (event) => {
+    const value = event.target.value.trim();
+    const info = SOURCE_INFO[source];
+    if (!value) { $("driveHint").textContent = info.hint; return; }
+    const id = source === "youtube" ? T.extractYouTubeId(value) : source === "link" ? (/^https?:\/\/\S+$/i.test(value) ? value : null) : T.extractDriveId(value);
+    if (id === null) {
+      $("driveHint").textContent = source === "youtube"
+        ? "Cannot read this YouTube link. Use watch?v=ID, youtu.be/ID or the plain ID."
+        : source === "link"
+          ? "This is not a full link. It must start with http."
+          : "Cannot read this link. Use the form /file/d/ID/view or paste the plain file ID.";
+      return;
+    }
+    $("driveHint").textContent = source === "youtube" ? `Video ID: ${id}` : source === "link" ? "Link accepted." : `File ID: ${id}`;
   });
 
   loadSettings();

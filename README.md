@@ -8,15 +8,18 @@ Open `movies.js` (or use the admin page). Add only movies you own or are authori
 
 For each movie:
 - `title`: movie title
+- `source`: `drive` (Google Drive), `youtube` or `link` (a direct video file URL). Default is `drive`.
 - `year`: release year
 - `genre`: category
 - `rating`: your display rating
 - `duration`: runtime
 - `description`: short synopsis
 - `poster`: optional public image URL (or a relative path such as `assets/posters/movie-1.jpg`)
-- `driveId`: Google Drive file ID (movies only)
+- `driveId`: Google Drive file ID (movies only, `source: drive`)
+- `youtubeId`: YouTube video ID (movies only, `source: youtube`)
+- `videoUrl`: full video file URL (movies only, `source: link`)
 - `type`: `movie` or `series`
-- `episodes`: for a series, a list of `{ title, driveId }` entries. All episodes show inside one card.
+- `episodes`: for a series, a list of entries like `{ title, driveId }`, `{ title, youtubeId }` or `{ title, videoUrl }`. All episodes show inside one card.
 - `featured`: set `true` for the hero movie
 - `colors`: fallback poster colors if no poster is provided
 
@@ -53,7 +56,7 @@ The admin page works with GitHub directly. It needs no server. It reads `movies.
    - Repository permissions → **Contents: Read and write**
    - Nothing else is needed.
 3. Paste the token in the **Access token** field and click **Connect**.
-4. Choose **Movie** or **Web series**. For a series, click **+ Add episode** and paste one Drive link per episode.
+4. Choose the source tab (**Google Drive**, **YouTube** or **Video link**), then **Movie** or **Web series**. For a series, click **+ Add episode** and paste one link per episode.
 5. Fill the form. Paste the full Google Drive share link; the file ID is read for you.
 6. Click **Save to GitHub**. Edit and Delete work the same way.
 

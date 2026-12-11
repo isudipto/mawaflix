@@ -1,13 +1,19 @@
 /*
-  Shared movie catalogue helpers for MawaFlix.
+  Shared catalogue helpers for MawaFlix.
   Used by admin.html (GitHub mode) and by server.js (optional local mode).
   Works in a browser and in Node.
+  Sources: "drive" (Google Drive), "youtube", "link" (a direct video file URL).
 */
 (function (root) {
   const FIELD_ORDER = [
-    "id", "title", "type", "year", "genre", "rating", "duration",
-    "description", "poster", "driveId", "episodes", "featured", "colors"
+    "id", "title", "type", "source", "year", "genre", "rating", "duration",
+    "description", "poster", "driveId", "youtubeId", "videoUrl", "episodes",
+    "featured", "colors"
   ];
+
+  const SOURCES = ["drive", "youtube", "link"];
+  const VALUE_KEY = { drive: "driveId", youtube: "youtubeId", link: "videoUrl" };
+  const EPISODE_KEYS = ["title", "source", "driveId", "youtubeId", "videoUrl"];
 
   /* Read a Drive file ID from a share link, or return "" for empty input and null for bad input. */
   function extractDriveId(input) {
@@ -18,6 +24,25 @@
       /[?&]id=([A-Za-z0-9_-]{10,})/,
       /\/d\/([A-Za-z0-9_-]{10,})/,
       /^([A-Za-z0-9_-]{10,})$/
+    ];
+    for (const pattern of patterns) {
+      const match = value.match(pattern);
+      if (match) return match[1];
+    }
+    return null;
+  }
+
+  /* Read a YouTube video ID from many link shapes, or "" for empty input and null for bad input. */
+  function extractYouTubeId(input) {
+    const value = String(input || "").trim();
+    if (!value) return "";
+    const patterns = [
+      /[?&]v=([A-Za-z0-9_-]{11})/,
+      /youtu\.be\/([A-Za-z0-9_-]{11})/,
+      /\/shorts\/([A-Za-z0-9_-]{11})/,
+      /\/embed\/([A-Za-z0-9_-]{11})/,
+      /\/live\/([A-Za-z0-9_-]{11})/,
+      /^([A-Za-z0-9_-]{11})$/
     ];
     for (const pattern of patterns) {
       const match = value.match(pattern);
@@ -38,20 +63,26 @@
   function formatValue(value) {
     if (typeof value === "string") return JSON.stringify(value);
     if (typeof value === "number" || typeof value === "boolean") return String(value);
-    if (Array.isArray(value)) return JSON.stringify(value).replace(/","/g, '", "');
+    if (Array.isArray(value)) return JSON.stringify(value).replace(/",/g, '", ');
     return "null";
+  }
+
+  function episodeLine(episode) {
+    const parts = EPISODE_KEYS
+      .filter((key) => episode[key] !== undefined && episode[key] !== "")
+      .map((key) => `${key}: ${JSON.stringify(String(episode[key]))}`);
+    return `      { ${parts.join(", ")} }`;
   }
 
   function serializeMovies(movies) {
     const body = (movies || []).map((movie) => {
       const keys = [
-        ...FIELD_ORDER.filter((k) => movie[k] !== undefined),
+        ...FIELD_ORDER.filter((k) => movie[k] !== undefined && !(k === "episodes" && !movie[k].length)),
         ...Object.keys(movie).filter((k) => !FIELD_ORDER.includes(k))
       ];
       const lines = keys.map((k) => {
         if (k === "episodes" && Array.isArray(movie[k])) {
-          const rows = movie[k].map((ep) => `      { title: ${JSON.stringify(String(ep.title || ""))}, driveId: ${JSON.stringify(String(ep.driveId || ""))} }`).join(",\n");
-          return `    episodes: [\n${rows}\n    ]`;
+          return `    episodes: [\n${movie[k].map(episodeLine).join(",\n")}\n    ]`;
         }
         return `    ${k}: ${formatValue(movie[k])}`;
       });
@@ -61,9 +92,10 @@
     return `/*
   MAWAFLIX MOVIE DATA
   Edit this file by hand or with the admin page (admin.html).
-  Each movie needs a title and a driveId.
-  Google Drive file ID: the long ID in a link like
-  https://drive.google.com/file/d/FILE_ID/view
+  Each entry needs a title and one video link.
+  Google Drive: https://drive.google.com/file/d/FILE_ID/view
+  YouTube: https://www.youtube.com/watch?v=VIDEO_ID
+  Direct link: a full https link to a video file.
 */\nwindow.MOVIES = ${body ? `[\n${body}\n]` : "[]"};\n`;
   }
 
@@ -86,56 +118,76 @@
     return undefined;
   }
 
+  function normalizeSource(value) {
+    const text = String(value || "").toLowerCase();
+    return SOURCES.includes(text) ? text : "drive";
+  }
+
+  /* Turn a pasted link into the ID or URL that the site needs. Throws an Error for a bad link. */
+  function readVideoValue(raw, sourceType, label) {
+    const text = String(raw || "").trim();
+    if (!text) return "";
+    if (sourceType === "youtube") {
+      const id = extractYouTubeId(text);
+      if (!id) throw new Error(`${label} cannot read this YouTube link. Use a link like https://www.youtube.com/watch?v=VIDEO_ID`);
+      return id;
+    }
+    if (sourceType === "link") {
+      if (!/^https?:\/\/\S+$/i.test(text)) throw new Error(`${label} needs a full video link that starts with http.`);
+      return text;
+    }
+    const id = extractDriveId(text);
+    if (id === null) {
+      throw new Error(`${label} cannot read the Google Drive link. Use a link like https://drive.google.com/file/d/FILE_ID/view`);
+    }
+    return id;
+  }
+
   /* Build a clean movie object. Throws an Error for user mistakes. */
   function normalizeMovie(input, movies, current) {
     const title = String(input.title || "").trim();
     if (!title) throw new Error("Title is required.");
-    const type = String(input.type || "").toLowerCase() === "series" ? "series" : "movie";
 
-    const rawDrive = String(input.driveId || input.driveLink || "").trim();
-    let driveId = "";
-    if (rawDrive) {
-      const parsed = extractDriveId(rawDrive);
-      if (parsed === null) {
-        throw new Error("Cannot read the Google Drive link. Use a link like https://drive.google.com/file/d/FILE_ID/view");
-      }
-      driveId = parsed;
-    } else if (current) {
-      driveId = current.driveId || "";
-    }
+    const type = String(input.type || "").toLowerCase() === "series" ? "series" : "movie";
+    const sourceType = input.source ? normalizeSource(input.source) : normalizeSource(current && current.source);
+    const valueKey = VALUE_KEY[sourceType];
 
     const year = Number.parseInt(String(input.year || "").trim(), 10);
     const movie = {
       id: current ? current.id : makeId(title, movies),
       title,
       type,
+      source: sourceType,
       year: Number.isFinite(year) && year > 1800 ? year : (current?.year ?? ""),
       genre: String(input.genre || "").trim() || current?.genre || "Drama",
       rating: String(input.rating || "").trim() || current?.rating || "",
       duration: String(input.duration || "").trim() || current?.duration || "",
       description: String(input.description || "").trim() || current?.description || "",
       poster: String(input.poster || "").trim(),
-      driveId,
       featured: input.featured === true || input.featured === "true" || input.featured === "on",
       colors: normalizeColors(input.colors) || current?.colors || ["#43232e", "#161720"]
     };
 
     if (type === "series") {
-      const source = Array.isArray(input.episodes) ? input.episodes : (current && current.episodes) || [];
+      const list = Array.isArray(input.episodes) ? input.episodes : (current && current.episodes) || [];
       const episodes = [];
-      source.forEach((ep, index) => {
-        const raw = String((ep && ep.driveId) || "").trim();
+      list.forEach((episode, index) => {
+        const name = String((episode && episode.title) || "").trim() || `Episode ${index + 1}`;
+        const epSource = episode && episode.source ? normalizeSource(episode.source) : sourceType;
+        const raw = String((episode && episode[VALUE_KEY[epSource]]) || "").trim();
         if (!raw) return;
-        const name = String((ep && ep.title) || "").trim() || `Episode ${index + 1}`;
-        const parsed = extractDriveId(raw);
-        if (parsed === null) {
-          throw new Error(`Episode "${name}": cannot read the Google Drive link. Use a link like https://drive.google.com/file/d/FILE_ID/view`);
-        }
-        episodes.push({ title: name, driveId: parsed });
+        const value = readVideoValue(raw, epSource, `Episode "${name}":`);
+        const entry = { title: name };
+        if (epSource !== sourceType) entry.source = epSource;
+        entry[VALUE_KEY[epSource]] = value;
+        episodes.push(entry);
       });
-      if (!episodes.length) throw new Error("A web series needs at least one episode with a Google Drive link.");
+      if (!episodes.length) throw new Error("A web series needs at least one episode link.");
       movie.episodes = episodes;
-      delete movie.driveId;
+    } else {
+      const raw = String(input[valueKey] || "").trim();
+      if (raw) movie[valueKey] = readVideoValue(raw, sourceType, "The video");
+      else if (current && current[valueKey]) movie[valueKey] = current[valueKey];
     }
 
     if (!movie.rating) delete movie.rating;
@@ -146,11 +198,16 @@
 
   const api = {
     FIELD_ORDER,
+    SOURCES,
+    VALUE_KEY,
     extractDriveId,
+    extractYouTubeId,
     makeId,
     serializeMovies,
     parseMovies,
     normalizeColors,
+    normalizeSource,
+    readVideoValue,
     normalizeMovie
   };
 
